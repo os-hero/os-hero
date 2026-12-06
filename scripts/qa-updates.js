@@ -93,7 +93,7 @@ async function run({ panel, app, profile, output, check, capture, wait, qaUpdate
   check("failed progress save leaves app open and update retryable", qa.installs === 0 && failureResult.error === "update.saveFailed" && await until("state.update.error==='update.saveFailed'"));
   fs.rmdirSync(path.join(profile,"progression.json.tmp"));
   await js("window.osHeroApi.registerHero({name:'QA',gender:state.character.gender,bodyColor:state.character.bodyColor,eyeType:state.character.eyeType,hair:state.character.equipped.hair,hairColor:state.character.hairColor})");
-  await js("window.osHeroApi.expeditionAction({action:'start'})"); await wait(150);
+  await js("window.osHeroApi.expeditionAction({action:'start',revision:state.expedition.camp.revision})"); await wait(150);
   await js("window.osHeroApi.restartForUpdate()");
   check("explicit restart saves paused checkpoint with resume intent then installs once", qa.installs === 1 && JSON.parse(fs.readFileSync(path.join(profile,"progression.json"))).expedition.running === false && JSON.parse(fs.readFileSync(path.join(profile,"progression.json"))).expedition.runIntent === true);
   await js("window.osHeroApi.restartForUpdate()"); check("repeated restart cannot invoke installer twice", qa.installs === 1);
