@@ -52,7 +52,7 @@ module.exports = async function ({ panel, BrowserWindow, profile, output, check,
   await capture(panel, "wardrobe-companion.png");
   const animated = new Set();
   for (let sample = 0; sample < 5; sample++) {
-    animated.add(await js("document.getElementById('expedition-hero').src"));
+    animated.add(await js("document.getElementById('camp-hero').src"));
     await wait(430);
   }
   check("fully equipped canonical Hero animates through distinct frames", animated.size >= 2);

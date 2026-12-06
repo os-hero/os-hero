@@ -1,0 +1,35 @@
+{
+  "version": "1.9.0",
+  "copy": {
+    "ko": {
+      "summary": "베이스캠프에서 준비하고, 서로 다른 8개 필드로 출정하세요.",
+      "notes": [
+        "필드마다 고유한 풍경, 일반 적, 마지막 적과 전투 특성이 있습니다. 출정 전에 전리품과 적의 특성을 살펴보고 속공 또는 방어 태세를 선택하세요.",
+        "한 필드를 완주하면 다음 필드가 열리고 마을로 돌아옵니다. 패배하거나 조기 귀환해도 이미 획득한 전리품은 보존되며 자동 재출정하지 않습니다.",
+        "처치 시 경험치와 재료를 얻습니다. 골드는 마을에서 재료를 판매해 얻고, 대장간에서는 무기 강화와 랜턴 제작을 할 수 있습니다. 장착·해제는 마을에서 진행합니다.",
+        "완주 또는 패배 후 무음 OS 알림을 클릭하면 귀환 결과를 볼 수 있습니다. 환경설정에서 탐험 종료 알림을 끌 수 있습니다.",
+        "기존 히어로, 착장, 아이템, 골드, 퀘스트, 경험치와 필드 해금을 유지합니다. 기존 진행 원장을 백업하며 처음 전환할 때는 마을에서 시작합니다."
+      ]
+    },
+    "en": {
+      "summary": "Prepare at base camp and explore eight distinct fields.",
+      "notes": [
+        "Scout each habitat, enemy trait and material before choosing a stance. Clear one field per sortie to unlock the next; your Hero returns home without automatically departing.",
+        "Keep earned loot on defeat or withdrawal. Earn XP and materials in combat, sell materials for gold in town, upgrade weapons and craft a lantern at the forge.",
+        "Receive an optional silent OS notification on clear or defeat. Existing Hero, gear, gold, quests, XP and unlocked stages are retained; your prior ledger is backed up."
+      ]
+    },
+    "zh-CN": {
+      "summary": "在大本营整备，探索八个各具特色的区域。",
+      "notes": [
+        "出发前可查看地形、敌人特性和材料，选择速攻或防御。每次出征完成一个区域后回城并解锁下一关，不会自动再次出发。",
+        "战斗获得经验和材料，战败或提前回城也保留已获战利品。在城镇出售材料换取金币，或在铁匠铺强化武器、制作提灯。",
+        "通关或战败后可收到静音系统通知，可在设置中关闭。保留原有英雄、装备、金币、任务、经验和已解锁区域，升级前备份原进度。"
+      ]
+    }
+  },
+  "installation": {
+    "en": "For Apple Silicon Macs running macOS 12 or later. Use the existing stable update channel or the DMG. Keep your data. Do not downgrade to 1.8.x or earlier after the progression ledger is upgraded.",
+    "ko": "Apple Silicon, macOS 12 이상용입니다. 기존 안정 채널 또는 DMG로 업데이트하세요. 앱 데이터를 삭제하지 마세요. 진행 원장이 이전된 뒤에는 1.8.x 이하 앱으로 임의 다운그레이드하지 마세요."
+  }
+}

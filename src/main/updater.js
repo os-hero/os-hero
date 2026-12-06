@@ -123,7 +123,7 @@ function createInitialState(enabled, feedUrl, currentVersion) {
 
 class UpdateManager {
   constructor({ app, notifyState, beforeInstall, onInstallError, autoUpdater, timers = globalThis,
-    now = Date.now, isOnline = () => true, getAutoDownload = () => true,
+    updatesEnabled = true, now = Date.now, isOnline = () => true, getAutoDownload = () => true,
     readMetadata = () => ({}), writeMetadata = () => {} }) {
     this.app = app;
     this.notifyState = notifyState;
@@ -140,7 +140,7 @@ class UpdateManager {
       failures: Math.min(3, Math.max(0, Number(saved.failures) || 0)),
       seenVersion: typeof saved.seenVersion === "string" ? saved.seenVersion : app.getVersion()
     };
-    this.feedUrl = resolveUpdateFeedUrl(app);
+    this.feedUrl = updatesEnabled ? resolveUpdateFeedUrl(app) : null;
     this.enabled = Boolean(this.feedUrl);
     this.state = createInitialState(this.enabled, this.feedUrl, app.getVersion());
     this.state.lastCheckedAt = this.metadata.lastSuccess ? new Date(this.metadata.lastSuccess).toISOString() : null;

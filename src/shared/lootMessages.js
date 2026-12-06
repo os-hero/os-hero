@@ -1,7 +1,7 @@
 const messages = {
   ko: {
     "loot.loadFailed": "저장 데이터를 불러오지 못했습니다. 기존 기록은 초기화하지 않았습니다. 검증된 백업을 확인한 뒤 다시 실행해주세요.",
-    "loot.title": "초원 전리품", "loot.open": "전리품 도감", "loot.encounter": "현재 적 {value} / 5", "loot.nextKill": "다음 처치까지",
+    "loot.title": "탐험 전리품", "loot.open": "전리품 도감", "loot.encounter": "현재 적 {value} / 5", "loot.nextKill": "다음 처치까지",
     "loot.elite": "초원 정예 슬라임", "loot.advance": "다음 단계로", "loot.farm": "현재 단계 반복", "loot.mode": "탐험 방식",
     "loot.pity": "희귀 보상까지 최대 {value}회 처치", "loot.chance": "현재 적 희귀 추첨 {value}%", "loot.individual": "개별 확률 {value}%",
     "loot.owned": "보유", "loot.firstClear": "1-8 첫 완료 보상", "loot.shopLocked": "1-8 완료 후 구매 가능", "loot.buy": "{value}G 구매",
@@ -13,7 +13,7 @@ const messages = {
   },
   en: {
     "loot.loadFailed": "Saved data could not be loaded. Existing records were not reset. Check a verified backup before trying again.",
-    "loot.title": "Meadow loot", "loot.open": "Loot collection", "loot.encounter": "Enemy {value} / 5", "loot.nextKill": "Next defeat in",
+    "loot.title": "Expedition loot", "loot.open": "Loot collection", "loot.encounter": "Enemy {value} / 5", "loot.nextKill": "Next defeat in",
     "loot.elite": "Elite Meadow Slime", "loot.advance": "Advance", "loot.farm": "Repeat stage", "loot.mode": "Exploration mode",
     "loot.pity": "Rare reward within {value} defeats", "loot.chance": "Current rare roll {value}%", "loot.individual": "Individual chance {value}%",
     "loot.owned": "Owned", "loot.firstClear": "First completion of 1-8", "loot.shopLocked": "Shop opens after stage 1-8", "loot.buy": "Buy for {value}G",
@@ -25,7 +25,7 @@ const messages = {
   },
   "zh-CN": {
     "loot.loadFailed": "无法读取保存数据。现有记录未被重置。请检查已验证的备份后重试。",
-    "loot.title": "草原战利品", "loot.open": "战利品图鉴", "loot.encounter": "当前敌人 {value} / 5", "loot.nextKill": "距离下次击败",
+    "loot.title": "探险战利品", "loot.open": "战利品图鉴", "loot.encounter": "当前敌人 {value} / 5", "loot.nextKill": "距离下次击败",
     "loot.elite": "草原精英史莱姆", "loot.advance": "前往下一关", "loot.farm": "重复当前关卡", "loot.mode": "探索方式",
     "loot.pity": "最多再击败{value}个敌人获得稀有奖励", "loot.chance": "当前稀有抽取率 {value}%", "loot.individual": "单件概率 {value}%",
     "loot.owned": "已拥有", "loot.firstClear": "首次完成1-8奖励", "loot.shopLocked": "完成1-8后可购买", "loot.buy": "{value}G购买",

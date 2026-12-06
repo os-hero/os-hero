@@ -856,6 +856,7 @@ function defaultSettings(version) {
   return {
     launchAtLogin: false,
     autoDownloadUpdates: true,
+    expeditionNotifications: true,
     language: DEFAULT_LANGUAGE,
     version
   };
@@ -867,6 +868,7 @@ function normalizeSettings(input, version) {
   return {
     launchAtLogin: Boolean(source.launchAtLogin),
     autoDownloadUpdates: source.autoDownloadUpdates !== false,
+    expeditionNotifications: source.expeditionNotifications !== false,
     language: normalizeLanguage(source.language),
     version
   };

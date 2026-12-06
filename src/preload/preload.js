@@ -43,6 +43,7 @@ const api = {
   setLaunchAtLogin: (enabled) => ipcRenderer.invoke("settings:set-launch-at-login", enabled),
   setLanguage: (language) => ipcRenderer.invoke("settings:set-language", language),
   setAutoDownloadUpdates: (enabled) => ipcRenderer.invoke("settings:set-auto-download", enabled),
+  setExpeditionNotifications: enabled => ipcRenderer.invoke("settings:expedition-notifications", enabled),
   checkForUpdates: () => ipcRenderer.invoke("update:check"),
   downloadUpdate: () => ipcRenderer.invoke("update:download"),
   restartForUpdate: () => ipcRenderer.invoke("update:restart"),

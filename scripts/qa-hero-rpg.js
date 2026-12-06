@@ -50,9 +50,10 @@ module.exports = async function ({ panel, BrowserWindow, app, profile, output, c
   check("pre-registration backup contains exact original bytes", fs.readFileSync(path.join(profile,"backups/hero-registration/character.json")).equals(sourceBytes));
   await capture(panel, "hero-02-profile.png");
   await go("companion");
-  await js("document.getElementById('expedition-toggle').click()"); await wait(100);
+  await js("document.getElementById('camp-toggle').click()"); await wait(100);
   await capture(panel, "hero-03-exploration.png");
-  await js("document.getElementById('expedition-toggle').click()"); await wait(100);
+  await js("document.getElementById('camp-toggle').click()"); await wait(100);
+  await js("document.querySelector('[data-camp-action=return]').click()"); await wait(150);
   await go("inventory");
   await js("document.querySelector('[data-tab=hair]').click();document.querySelector('[data-item=princess_hair]').click();document.getElementById('equip-button').click()"); await wait(200);
   await js("document.querySelector('[data-hair-color=\"#714D38\"]').click()"); await wait(250);
@@ -62,24 +63,24 @@ module.exports = async function ({ panel, BrowserWindow, app, profile, output, c
   await go("customization");
   check("profile portrait follows saved inventory appearance", await js("document.getElementById('character-preview').dataset.heroKey===state.hero.key"));
   await go("companion");
-  await js("document.getElementById('expedition-toggle').click()"); await wait(1300);
+  await js("document.getElementById('camp-toggle').click()"); await wait(1300);
   state = await js("window.osHeroApi.getState()");
   check("registered exploration starts one shared progression clock", state.expedition.running && state.expedition.adventure.elapsedMs >= 1000);
   await capture(panel, "hero-exploration-after-equipment.png");
-  await js("document.getElementById('expedition-toggle').click()"); await wait(100);
+  await js("document.getElementById('camp-toggle').click()"); await wait(100);
   const paused = (await js("window.osHeroApi.getState()")).expedition.adventure.elapsedMs;
   await wait(1100);
   check("pause freezes combat and reward time", !(await js("window.osHeroApi.getState()")).expedition.running && (await js("window.osHeroApi.getState()")).expedition.adventure.elapsedMs === paused);
-  await js("window.osHeroApi.expeditionAction({action:'start'})"); powerMonitor.emit("lock-screen"); await wait(100);
+  await js("window.osHeroApi.expeditionAction({action:'start',revision:state.expedition.camp.revision})"); powerMonitor.emit("lock-screen"); await wait(100);
   check("screen lock pauses RPG", !(await js("window.osHeroApi.getState()")).expedition.running);
   check("locked stage cannot be selected", await js("window.osHeroApi.selectAdventureStage(7).then(()=>false,()=>true)"));
-  await js("document.getElementById('adventure-stage-picker').click()");
-  check("stage picker exposes only reached stages", await js("document.querySelectorAll('[data-stage]:not(:disabled)').length===1"));
-  await js("document.querySelector('[data-stage=\"0\"]').click()"); await wait(100);
+  await js("document.querySelector('[data-camp-action=return]').click()"); await wait(150);
+  check("stage picker exposes only reached stages", await js("document.querySelectorAll('#camp-stage option').length===1"));
+  await js("document.getElementById('camp-stage').dispatchEvent(new Event('change'))"); await wait(100);
   check("stage selection stays in popup and pauses", BrowserWindow.getAllWindows().length===1 && !(await js("window.osHeroApi.getState()")).expedition.running);
   const frames = new Set();
   for (let i=0;i<10;i++) {
-    const motion = await js("({src:document.getElementById('expedition-hero').src,frame:state.hero.motion.frame,scene:state.hero.sceneFrames[state.hero.motion.frame],header:document.querySelector('[data-canonical-hero]').dataset.heroFrame})");
+    const motion = await js("({src:document.getElementById('camp-hero').src,frame:state.hero.motion.frame,scene:state.hero.sceneFrames[state.hero.motion.frame],header:document.querySelector('[data-canonical-hero]').dataset.heroFrame})");
     check(`canonical breathing phase matches in exploration sample ${i}`, motion.src===motion.scene && Number(motion.header)===motion.frame);
     frames.add(motion.src); await wait(180);
   }
@@ -92,7 +93,7 @@ module.exports = async function ({ panel, BrowserWindow, app, profile, output, c
         await go(route);
         check(`${width} ${locale} registered ${route} has no horizontal overflow`, await js("document.documentElement.scrollWidth<=innerWidth && document.getElementById('tray-page').scrollWidth<=document.getElementById('tray-page').clientWidth+1 && [...document.querySelectorAll('.hero-page *')].every(el=>{const r=el.getBoundingClientRect();return !r.width || !!el.closest('dialog:not([open])') || (r.left>=-1 && r.right<=innerWidth+1)})"));
         check(`${width} ${locale} ${route} images and messages resolve`, await js("[...document.images].every(img=>img.complete&&img.naturalWidth>0) && !document.body.innerText.includes('hero.')"));
-        if (width===760 && route==='companion') check(`${locale} primary exploration action fits the default popup`, await js("document.getElementById('expedition-toggle').getBoundingClientRect().bottom<=innerHeight-4"));
+        if (width===760 && route==='companion') check(`${locale} primary exploration action fits the default popup`, await js("document.getElementById('camp-toggle').getBoundingClientRect().bottom<=innerHeight-4"));
         if (locale==='ko' && [760,390,320].includes(width)) await capture(panel, `hero-${route}-${width}.png`);
       }
     }
@@ -102,7 +103,8 @@ module.exports = async function ({ panel, BrowserWindow, app, profile, output, c
   const fixture = Object.fromEntries(files.map(file=>[file,JSON.parse(fs.readFileSync(path.join(profile,file)))]));
   // Seed a near-completion checkpoint to exercise the real timer and atomic event save on restart.
   const p = fixture["progression.json"];
-  p.expedition.adventure.elapsedMs = 29500;
+  p.expedition.camp.field = true;
+  p.expedition.adventure.elapsedMs = 26500;
   p.expedition.adventure.pity = 79;
   p.expedition.running = false;
   p.expedition.runIntent = false;
@@ -135,18 +137,18 @@ module.exports.restart = async function ({panel,profile,output,check,wait,captur
   const js=code=>panel.webContents.executeJavaScript(code,true);
   let state=await js("window.osHeroApi.getState()");
   check("identity and inventory dye survive full restart", state.character.identity.name==='모모' && state.character.equipped.hair==='princess_hair' && state.character.hairColor==='#714D38');
-  check("manual pause survives restart with no offline credit", !state.expedition.running && state.expedition.adventure.elapsedMs===29500 && state.expedition.adventure.victories===0);
+  check("manual pause survives restart with no offline credit", !state.expedition.running && state.expedition.adventure.elapsedMs===26500 && state.expedition.adventure.victories===0);
   const before=JSON.stringify({character:state.character,quests:state.quests});
   fs.mkdirSync(path.join(profile,"progression.json.tmp"));
-  check("failed combat start cannot publish running state", await js("window.osHeroApi.expeditionAction({action:'start'}).then(()=>false,()=>true)"));
+  check("failed combat start cannot publish running state", await js("window.osHeroApi.expeditionAction({action:'start',revision:state.expedition.camp.revision}).then(()=>false,()=>true)"));
   check("failed combat start retains checkpoint", !(await js("window.osHeroApi.getState()")).expedition.running);
   fs.rmdirSync(path.join(profile,"progression.json.tmp"));
   await js("navigateTray('customization')");
-  await js("window.osHeroApi.expeditionAction({action:'start'})"); await wait(1400);
-  await js("window.osHeroApi.expeditionAction({action:'pause'})");
+  await js("window.osHeroApi.expeditionAction({action:'start',revision:state.expedition.camp.revision})"); await wait(1400);
+  await js("window.osHeroApi.expeditionAction({action:'pause',revision:state.expedition.camp.revision})");
   state=await js("window.osHeroApi.getState()");
   const saved=JSON.parse(fs.readFileSync(path.join(profile,"progression.json")));
-  check("one real timer completion saves XP, gold, count and history together", saved.expedition.adventure.victories===1 && saved.expedition.adventure.xp===7 && saved.expedition.adventure.counts[0]===1 && saved.expedition.adventure.journal.length===1 && saved.wallet.gold>17);
+  check("one real timer completion saves XP, scrap, count and history together", saved.expedition.adventure.victories===1 && saved.expedition.adventure.xp===7 && saved.expedition.adventure.counts[0]===1 && saved.expedition.adventure.journal.length===1 && saved.wallet.gold===17 && saved.expedition.camp.bag.scrap===1);
   check("guaranteed cosmetic and combat completion update one checkpoint", saved.expedition.adventure.lastReward.itemId && state.items.some(item=>item.id===saved.expedition.adventure.lastReward.itemId));
   check("combat cannot mutate appearance or quests", JSON.stringify({character:state.character,quests:state.quests})===before);
   await wait(100);

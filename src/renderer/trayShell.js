@@ -167,6 +167,7 @@ function renderTraySettings() {
       <label class="settings-row" for="settings-language"><span>${textHtml("settings.language")}</span><select id="settings-language">
         ${state.languageOptions.map((language) => `<option value="${language.id}" ${language.id === state.settings.language ? "selected" : ""}>${escapeHtml(language.label)}</option>`).join("")}
       </select></label>
+      <label class="settings-row"><span>${textHtml("camp.notify")}</span><input class="switch" role="switch" type="checkbox" id="camp-notify" ${state.settings.expeditionNotifications ? "checked" : ""} /></label>
       <label class="settings-row" for="auto-download-updates"><span>${textHtml("settings.autoDownload")}</span>
         <input class="switch" role="switch" type="checkbox" id="auto-download-updates" ${state.settings.autoDownloadUpdates !== false ? "checked" : ""} /></label>
       <button class="settings-row settings-command" id="settings-about"><span>${textHtml("window.about")}</span>${uiIcon("chevron-right")}</button>
@@ -184,6 +185,8 @@ function renderTraySettings() {
   login.onchange = () => changeSetting(login, () => api.setLaunchAtLogin(login.checked));
   const language = document.getElementById("settings-language");
   language.onchange = () => changeSetting(language, () => api.setLanguage(language.value));
+  const notify = document.getElementById("camp-notify");
+  notify.onchange = () => changeSetting(notify, () => api.setExpeditionNotifications(notify.checked));
   const automatic = document.getElementById("auto-download-updates");
   automatic.onchange = () => changeSetting(automatic, () => api.setAutoDownloadUpdates(automatic.checked));
 }

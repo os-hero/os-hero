@@ -372,6 +372,11 @@ function renderInventory() {
       </div>
     `;
 
+    if (state.expedition?.camp?.field) {
+      appRoot.querySelectorAll("#equip-button,#selected-unequip-button,[data-unequip-slot],[data-hair-color]").forEach(b => { b.disabled = true; });
+      const note = appRoot.querySelector(".inventory-selection .preview-note");
+      if (note) note.textContent = text("camp.townOnly");
+    }
     const preview = document.getElementById("character-preview");
     startPreviewAnimation(preview, () => previewCharacter);
     restoreScroll();
@@ -1085,6 +1090,7 @@ function renderSettings() {
     <div>
       <h1 class="window-title">${textHtml("window.settings")}</h1>
       <section class="settings-panel">
+        <label class="setting-row"><input id="camp-notify" type="checkbox" role="switch" ${state.settings.expeditionNotifications ? "checked" : ""} />${textHtml("camp.notify")}</label>
         <label class="setting-row">
           <input id="launch-at-login" type="checkbox" ${state.settings.launchAtLogin ? "checked" : ""} />
           <span>${textHtml("settings.launchAtLogin")}</span>
@@ -1125,6 +1131,11 @@ function renderSettings() {
     </div>
   `;
 
+  const notify = document.getElementById("camp-notify");
+  notify.onchange = async () => {
+    try { state = await api.setExpeditionNotifications(notify.checked); }
+    catch { notify.checked = state.settings.expeditionNotifications; }
+  };
   const launchAtLogin = document.getElementById("launch-at-login");
   launchAtLogin.addEventListener("change", async () => {
     state = await api.setLaunchAtLogin(launchAtLogin.checked);
@@ -1266,7 +1277,7 @@ async function main() {
   renderCurrentView();
 
   stateUnsubscribe = api.onAppState((nextState) => {
-    const unchanged = JSON.stringify(state.character) === JSON.stringify(nextState.character) && state.settings.language === nextState.settings.language;
+    const unchanged = JSON.stringify(state.character) === JSON.stringify(nextState.character) && state.settings.language === nextState.settings.language && state.expedition?.camp?.field === nextState.expedition?.camp?.field;
     const itemsChanged = JSON.stringify(state.items.map(item => item.id)) !== JSON.stringify(nextState.items.map(item => item.id));
     const growthChanged = state.expedition?.adventure?.xp !== nextState.expedition?.adventure?.xp || state.expedition?.adventure?.victories !== nextState.expedition?.adventure?.victories || state.expedition?.adventure?.defeats !== nextState.expedition?.adventure?.defeats;
     captureTrayUi();

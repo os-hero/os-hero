@@ -1,4 +1,6 @@
 const legacy = require("./adventure");
+const { fields, destinations } = require("./fields");
+const { validateCamp, finish, campCommand, prices, upgradeCost, surplusQuote } = require("./camp");
 const { normalizeExpedition, REWARDS } = require("./expedition");
 const { LOOT_VERSION, PITY_LIMIT, LOOT_ITEMS, DROP_ITEMS, RATES, GOLD, XP } = require("./loot");
 const SCHEMA_VERSION = 1;
@@ -46,7 +48,7 @@ function createProgression(wallet, expedition, seed, at = new Date().toISOString
 
 function validateProgression(p) {
   const e = p?.expedition, a = e?.adventure;
-  if (p?.schemaVersion !== SCHEMA_VERSION || p.lootVersion !== LOOT_VERSION || !int(p.wallet?.gold, GOLD_MAX) ||
+  if (![SCHEMA_VERSION, 2].includes(p?.schemaVersion) || p.lootVersion !== LOOT_VERSION || !int(p.wallet?.gold, GOLD_MAX) ||
       a?.rulesVersion !== RULES_VERSION || !int(a.xp, MAX_XP) || !int(a.stage, 7) || !int(a.unlocked, 7) || a.stage > a.unlocked ||
       !int(a.elapsedMs, 3600000) || !int(a.restMs, 30000) || !int(a.pity, PITY_LIMIT - 1) ||
       !int(a.seed, 0xffffffff) || !a.seed || !int(a.sequence) || !int(a.victories) || !int(a.defeats) ||
@@ -56,26 +58,42 @@ function validateProgression(p) {
       !Array.isArray(e.unlocked) || e.unlocked.some(id => typeof id !== "string") ||
       typeof e.runIntent !== "boolean" || typeof e.running !== "boolean") throw new Error("Invalid or unsupported progression; saved records were not modified");
   if (a.legacyBattle) legacy.normalizeAdventure(a.legacyBattle);
+  if (p.schemaVersion === 2) validateCamp(e);
   return p;
 }
 
-function battleState(a) {
+function battleState(a, camp) {
   if (a.legacyBattle) return { ...legacy.battleState(a.legacyBattle), legacy: true, kind: "normal" };
   const stats = statsForXp(a.xp);
+  if (camp) stats.strength += camp.rank * 2;
   const kind = a.counts[a.stage] < 4 ? "normal" : [3, 7].includes(a.stage) ? "boss" : "elite";
   const hp = (48 + a.stage * 12) * (kind === "boss" ? 4 : kind === "elite" ? 2 : 1);
-  const enemy = { hp, attack: 2 + a.stage, attackMs: 12000, boss: kind === "boss", kind };
-  const attackMs = Math.max(2500, Math.round(5000 * 6 / stats.dexterity));
+  const field = camp && fields[a.stage];
+  const enemy = { hp, attack: 2 + a.stage, attackMs: field?.attackMs || 12000, boss: kind === "boss", kind };
+  const hitStrength = Math.max(1, stats.strength - (field?.armor || 0));
+  const attackMs = Math.max(2500, Math.round(5000 * 6 / stats.dexterity * (field?.slow || 1) * (camp?.stance === "swift" && kind === "normal" ? 0.9 : 1)));
   // A lower-bound encounter length prevents high-level low-stage farming from dominating rewards.
-  const victoryAt = Math.max(kind === "boss" ? 80000 : kind === "elite" ? 40000 : 20000, Math.ceil(hp / stats.strength) * attackMs);
+  const victoryAt = Math.max(kind === "boss" ? 80000 : kind === "elite" ? 40000 : 20000, Math.ceil(hp / hitStrength) * attackMs);
   const damage = Math.max(1, enemy.attack - Math.floor(stats.vitality / 3));
   const maxHp = stats.vitality * 4;
-  const defeatAt = Math.ceil(maxHp / damage) * enemy.attackMs;
-  const hitCount = Math.ceil(hp / stats.strength);
+  const heavy = field && (kind === "boss" ? 3 : field.pulse);
+  const bonus = kind === "boss" ? enemy.attack * 2 : field?.bonus || 0;
+  const cycle = heavy * enemy.attackMs;
+  const hitDamage = hits => hits * damage + (heavy && camp.stance !== "guard" ? Math.floor(hits / heavy) * bonus : 0);
+  let lethalHits = Math.ceil(maxHp / damage);
+  if (heavy && camp.stance !== "guard") {
+    let lo = 1, hi = lethalHits;
+    while (lo < hi) { const mid = Math.floor((lo + hi) / 2); if (hitDamage(mid) >= maxHp) hi = mid; else lo = mid + 1; }
+    lethalHits = lo;
+  }
+  const defeatAt = lethalHits * enemy.attackMs;
+  const hitCount = Math.ceil(hp / hitStrength);
   const effectiveInterval = victoryAt / hitCount;
   return { stats, enemy, kind, maxHp,
-    hp: a.restMs ? maxHp : Math.max(0, maxHp - Math.floor(a.elapsedMs / enemy.attackMs) * damage),
-    enemyHp: Math.max(0, hp - Math.floor(a.elapsedMs / effectiveInterval) * stats.strength),
+    windup: Boolean(cycle && a.elapsedMs % cycle >= cycle - 3000),
+    guarded: Boolean(cycle && camp.stance === "guard" && a.elapsedMs >= cycle && a.elapsedMs % cycle < 2000),
+    hp: a.restMs ? maxHp : Math.max(0, maxHp - hitDamage(Math.floor(a.elapsedMs / enemy.attackMs))),
+    enemyHp: Math.max(0, hp - Math.floor(a.elapsedMs / effectiveInterval) * hitStrength),
     remainingMs: a.restMs || Math.max(0, Math.min(victoryAt, defeatAt) - a.elapsedMs), outcome: victoryAt <= defeatAt ? "victory" : "retreat" };
 }
 
@@ -92,10 +110,16 @@ function award(p, battle, at) {
   const xp = XP[battle.kind] + stage * 2 + Math.floor(battle.stats.luck / 4);
   const rare = random(a) < RATES[battle.kind] || a.pity === PITY_LIMIT - 1;
   const selection = random(a);
+  if (e.camp) {
+    gold = 0;
+    const material = battle.kind !== "normal" ? "core" : fields[stage].material;
+    e.camp.bag[material]++;
+  }
   let itemId = null, firstClearId = null;
   if (rare) {
     const pool = DROP_ITEMS.filter(item => !e.unlocked.includes(item.id));
     if (pool.length) { itemId = pool[Math.floor(selection * pool.length)].id; e.unlocked.push(itemId); }
+    else if (e.camp) e.camp.bag.dust++;
     else gold += 20;
     a.pity = 0;
   } else a.pity += 1;
@@ -105,8 +129,15 @@ function award(p, battle, at) {
     a.counts[stage] = 0; a.cleared[stage] = true;
     a.unlocked = Math.max(a.unlocked, Math.min(7, stage + 1));
     if (stage === 7 && !e.unlocked.includes("meadow_badge")) { firstClearId = "meadow_badge"; e.unlocked.push(firstClearId); }
-    if (a.mode === "advance") a.stage = Math.min(7, stage + 1);
-  } else a.counts[stage] += 1;
+    if (e.camp) {
+      e.camp.items.push(...[itemId, firstClearId].filter(Boolean));
+      finish(e, "clear");
+    }
+    else if (a.mode === "advance") a.stage = Math.min(7, stage + 1);
+  } else {
+    a.counts[stage] += 1;
+    if (e.camp && itemId) e.camp.items.push(itemId);
+  }
   p.wallet = { ...p.wallet, gold: Math.min(GOLD_MAX, p.wallet.gold + gold), updatedAt: at };
   a.lastReward = { sequence: a.sequence, stage, kind: battle.kind, gold, xp, itemId, firstClearId, at, level: statsForXp(a.xp).level };
   a.journal = [...a.journal, { kind: "victory", stage, at, gold, xp, itemId, firstClearId }].slice(-12);
@@ -116,7 +147,7 @@ function advanceProgression(p, ms, at = new Date().toISOString()) {
   if (!p.expedition.running || !Number.isFinite(ms) || ms <= 0 || ms > 10000) return p;
   const next = structuredClone(p), e = next.expedition, a = e.adventure;
   let left = Math.floor(ms);
-  while (left > 0) {
+  while (left > 0 && e.running) {
     if (a.legacyBattle) {
       const old = a.legacyBattle, duration = legacy.battleState(old).remainingMs;
       const used = Math.min(left, duration || 1);
@@ -129,14 +160,15 @@ function advanceProgression(p, ms, at = new Date().toISOString()) {
       continue;
     }
     if (a.restMs) { const used = Math.min(left, a.restMs); a.restMs -= used; left -= used; continue; }
-    const b = battleState(a), used = Math.min(left, b.remainingMs);
+    const b = battleState(a, e.camp), used = Math.min(left, b.remainingMs);
     a.elapsedMs += used; left -= used;
     if (used < b.remainingMs) break;
     if (b.outcome === "victory") award(next, b, at);
     else {
       a.defeats += 1;
       a.journal = [...a.journal, { kind: "retreat", stage: a.stage, at }].slice(-12);
-      a.stage = Math.max(0, a.stage - 1); a.restMs = 30000;
+      if (e.camp) finish(e, "defeat");
+      else { a.stage = Math.max(0, a.stage - 1); a.restMs = 30000; }
     }
     a.elapsedMs = 0;
   }
@@ -145,6 +177,7 @@ function advanceProgression(p, ms, at = new Date().toISOString()) {
 
 function changeProgression(p, action, value) {
   const next = structuredClone(p), e = next.expedition, a = e.adventure;
+  if (e.camp && campCommand(next, action, value)) return next;
   if (action === "start" || action === "pause") e.running = e.runIntent = action === "start";
   else if (action === "mode") {
     if (!["advance", "farm"].includes(value)) throw new Error("Invalid exploration mode");
@@ -166,9 +199,9 @@ function changeProgression(p, action, value) {
 
 function publicProgression(p) {
   const e = p.expedition, { seed, ...a } = e.adventure;
-  const b = battleState(e.adventure);
-  return { ...e, adventure: a, battle: b, dailyLimitMs: null, clockBlocked: false,
-    rewards: LOOT_ITEMS, pityLimit: PITY_LIMIT, rates: RATES, lootVersion: LOOT_VERSION,
+  const b = battleState(e.adventure, e.camp);
+  return { ...e, adventure: a, battle: b, dailyLimitMs: null, clockBlocked: false, surplus: e.camp ? surplusQuote(e) : null,
+    destinations, prices, upgradeCost: upgradeCost(e.camp?.rank || 0), rewards: LOOT_ITEMS, pityLimit: PITY_LIMIT, rates: RATES, lootVersion: LOOT_VERSION,
     remainingPool: DROP_ITEMS.filter(item => !e.unlocked.includes(item.id)).length,
     rareRate: a.pity === PITY_LIMIT - 1 ? 1 : RATES[b.kind] };
 }

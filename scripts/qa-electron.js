@@ -25,7 +25,7 @@ const setTrayImage = Tray.prototype.setImage;
 Tray.prototype.setImage = function (image) { qaTrayImage = image; return setTrayImage.call(this, image); };
 const { defaultCharacter } = require("../src/shared/catalog");
 const { normalizeExpedition, dayKey } = require("../src/shared/expedition");
-const scenario = ["loot", "loot-restart", "loot-failure", "loot-shop", "hero-new", "hero-new-restart", "hero-rpg", "hero-restart", "idle", "unequip-restart", "unequip", "backgrounds", "updates", "tray-shell", "inventory-layout", "guild", "wardrobe", "restart", "completion"].find(name => process.argv.includes(`--${name}`)) || "loot";
+const scenario = ["camp", "camp-off", "camp-defeat", "loot", "loot-restart", "loot-failure", "loot-shop", "hero-new", "hero-new-restart", "hero-rpg", "hero-restart", "idle", "unequip-restart", "unequip", "backgrounds", "updates", "tray-shell", "inventory-layout", "guild", "wardrobe", "restart", "completion"].find(name => process.argv.includes(`--${name}`)) || "loot";
 const profile = process.env.OS_HERO_QA_PROFILE || fs.mkdtempSync(path.join(os.tmpdir(), "oshero-qa-"));
 const output = path.resolve(process.env.OS_HERO_QA_OUTPUT || path.resolve(__dirname, `../review-artifacts/${new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" })}`));
 fs.mkdirSync(output, { recursive: true });
@@ -71,6 +71,7 @@ write("quests.json", { quests: [
 ] });
 const initialExpedition = normalizeExpedition({ day: dayKey(), progress: { expedition_star_hat: scenario === "completion" ? 75 * 60000 - 500 : 50 * 60000 } });
 write("expedition.json", initialExpedition);
+if (scenario.startsWith("camp")) require("./qa-camp").prepare({ write, base, scenario });
 if (scenario.startsWith("loot")) require("./qa-loot").prepare({ scenario, profile, output, write, base });
 if (["restart", "unequip-restart", "hero-restart", "hero-new-restart"].includes(scenario)) {
   const saved = JSON.parse(fs.readFileSync(path.join(output, scenario === "hero-new-restart" ? "hero-new-fixture.json" : scenario === "hero-restart" ? "hero-restart-fixture.json" : scenario === "restart" ? "restart-fixture.json" : "unequip-restart-fixture.json")));
@@ -121,7 +122,9 @@ app.whenReady().then(async () => {
     check("canonical icons match hero at same frame", await js("JSON.stringify(Array.from(document.querySelectorAll('[data-canonical-hero]')).map(img=>img.src).every(src=>src===document.querySelector('[data-canonical-hero]').src))") === "true");
     await capture(panel, `${scenario}-desktop.png`);
 
-    if (scenario.startsWith("loot")) {
+    if (scenario.startsWith("camp")) {
+      await require("./qa-camp").run({ js, wait, check, scenario, profile, panel });
+    } else if (scenario.startsWith("loot")) {
       await require("./qa-loot").run({ scenario, panel, BrowserWindow, app, profile, output, check, capture, wait });
     } else if (["hero-new", "hero-new-restart"].includes(scenario)) {
       await require("./qa-hero-rpg").newUser({ panel, profile, output, check, capture, wait, restart: scenario === "hero-new-restart" });

@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const { createProgression, validateProgression } = require("../shared/progression");
+const { migrateCamp } = require("../shared/camp");
 
 function readJson(filePath, strict = false) {
   try {
@@ -39,10 +40,20 @@ class AppStore {
   saveUpdateMetadata(value) { writeJson(this.updatePath, value); }
 
   loadProgression(seed) {
-    if (fs.existsSync(this.progressionPath)) return validateProgression(readJson(this.progressionPath, true));
+    if (fs.existsSync(this.progressionPath)) {
+      const old = validateProgression(readJson(this.progressionPath, true));
+      if (old.schemaVersion === 2) return old;
+      const dir = path.join(this.userDataPath, "backups", "pre-basecamp");
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      try { fs.copyFileSync(this.progressionPath, path.join(dir, "progression.json"), fs.constants.COPYFILE_EXCL); }
+      catch (error) { if (error.code !== "EEXIST") throw error; }
+      const next = migrateCamp(old);
+      this.saveProgression(next);
+      return next;
+    }
     const wallet = readJson(this.walletPath, true), expedition = readJson(this.expeditionPath, true);
     if ((fs.existsSync(this.walletPath) && !wallet) || (fs.existsSync(this.expeditionPath) && !expedition)) throw new Error("Invalid legacy records; migration was not performed");
-    const next = createProgression(wallet, expedition, seed);
+    const next = migrateCamp(createProgression(wallet, expedition, seed));
     const backup = path.join(this.userDataPath, "backups", "progression-v1");
     fs.mkdirSync(backup, { recursive: true, mode: 0o700 });
     for (const source of [this.walletPath, this.expeditionPath]) {

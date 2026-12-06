@@ -120,3 +120,21 @@
   .hero-footer button { padding: 8px 10px; font-size: 13px; }
   .adventure-countdown strong { font-size: 17px; }
 }
+.camp-layout { display:grid; grid-template-columns:minmax(115px, 2fr) minmax(0, 3fr); gap:18px; }
+.camp-controls,.camp-party { display:flex; flex-direction:column; align-items:stretch; gap:8px; min-width:0; }
+.camp-party { align-items:center; text-align:center; }
+.camp-party .hero-scene { width:100%; max-width:180px; }
+.camp-page button,.camp-page select { max-width:100%; white-space:normal; }
+.camp-page progress { width:100%; }
+.camp-page summary { cursor:pointer; font-weight:700; padding:8px 0; }
+.camp-controls details,.camp-receipt { border-block-start:1px solid var(--line); }
+.camp-receipt { padding-top:8px; margin:0; }
+.camp-row { display:flex; flex-wrap:wrap; gap:5px; justify-content:space-between; align-items:center; padding:5px 0; }
+.camp-page [aria-pressed="true"] { background:var(--accent); color:white; }
+.camp-foe img { width:80px; height:80px; object-fit:contain; image-rendering:pixelated; }
+.camp-foe { display:flex; gap:8px; align-items:center; }
+.camp-foe .field-habitat { display:grid; place-items:center; width:96px; height:64px; flex:none; image-rendering:pixelated; }
+.camp-foe .field-habitat img { grid-area:1/1; width:64px; height:64px; }
+.camp-foe img.field-landscape { width:96px; object-fit:cover; }
+.camp-foe small { display:block; margin-top:4px; line-height:1.4; overflow-wrap:anywhere; }
+@media (max-width:460px) { .camp-layout { grid-template-columns:minmax(0,1fr); } .camp-party .hero-scene { max-width:100px; } }

@@ -115,6 +115,7 @@ function renderHeroProfile() {
 }
 
 function renderAdventurePanel() {
+  if (state.expedition?.camp) return renderCamp();
   if (document.querySelector(".companion-dialog[open]")) { updateAdventureProgress(); return; }
   const identity = state.character.identity;
   appRoot.innerHTML = `<div class="hero-page adventure-page">
@@ -156,6 +157,7 @@ function renderAdventurePanel() {
 }
 
 function updateAdventureProgress() {
+  if (state.expedition?.camp && document.querySelector("[data-camp-panel]")) return refreshCamp();
   if (!document.getElementById("adventure-stage")) return;
   const e = state.expedition, a = e.adventure, b = e.battle;
   const put = (id, value) => { document.getElementById(id).textContent = value; };
@@ -192,7 +194,7 @@ function updateAdventureProgress() {
 function openLootCollection() {
   trayUi.dialog = "loot";
   const dialog = prepareCompanionDialog(text("loot.title"));
-  dialog.querySelector("#dialog-content").innerHTML = `<p id="loot-odds"></p><p id="loot-guarantee"></p><div class="loot-collection">${state.expedition.rewards.map(item => `<div class="loot-row"><img src="${state.expedition.thumbnails[item.id]}" alt="" /><div><strong>${escapeHtml(itemName(item))}</strong><small data-loot-description="${item.id}"></small></div><button data-loot-buy="${item.id}"></button></div>`).join("")}</div><p class="muted">${textHtml("loot.duplicate")}</p><p id="loot-error" role="status"></p>`;
+  dialog.querySelector("#dialog-content").innerHTML = `<p id="loot-odds"></p><p id="loot-guarantee"></p><div class="loot-collection">${state.expedition.rewards.map(item => `<div class="loot-row"><img src="${state.expedition.thumbnails[item.id]}" alt="" /><div><strong>${escapeHtml(itemName(item))}</strong><small data-loot-description="${item.id}"></small></div><button data-loot-buy="${item.id}"></button></div>`).join("")}</div><p class="muted">${textHtml(state.expedition.camp ? "camp.duplicate" : "loot.duplicate")}</p><p id="loot-error" role="status"></p>`;
   dialog.querySelectorAll("[data-loot-buy]").forEach(button => button.onclick = async () => {
     if (companionBusy) return;
     companionBusy = true; updateLootCollection();
@@ -210,7 +212,7 @@ function updateLootCollection() {
   document.getElementById("loot-guarantee").textContent = text("loot.pity", { value: e.pityLimit - e.adventure.pity });
   for (const item of e.rewards) {
     const owned = e.unlocked.includes(item.id), button = document.querySelector(`[data-loot-buy="${item.id}"]`);
-    const purchasable = !item.firstClear && e.adventure.cleared[7] && Boolean(state.character.identity);
+    const purchasable = !item.firstClear && !e.camp?.field && e.adventure.cleared[7] && Boolean(state.character.identity);
     document.querySelector(`[data-loot-description="${item.id}"]`).textContent = text(item.firstClear ? "loot.firstClear" : owned ? "loot.owned" : "loot.individual", { value: Math.round(e.rareRate / Math.max(1, e.remainingPool) * 10000) / 100 });
     button.hidden = item.firstClear;
     button.disabled = owned || !purchasable || state.wallet.gold < item.price || companionBusy;

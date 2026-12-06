@@ -23,6 +23,8 @@ const { createTrayImage } = require("./trayImage");
 const { advanceProgression, changeProgression, publicProgression } = require("../shared/progression");
 const { LOOT_ITEMS } = require("../shared/loot");
 const { lootMessages } = require("../shared/lootMessages");
+const { campMessages } = require("../shared/campMessages");
+const { destinations } = require("../shared/fields");
 const { companionMessages } = require("../shared/companionMessages");
 const { HAIR_COLORS, wardrobeMessages } = require("../shared/wardrobe");
 const { backgroundMessages } = require("../shared/backgrounds");
@@ -65,7 +67,8 @@ const {
   sortQuestsNewestFirst
 } = require("../shared/quests");
 
-const APP_NAME = "OS Hero";
+const previewBuild = String(require("../../package.json").osHeroBasecampPreview) === "true";
+const APP_NAME = previewBuild ? "OS Hero Basecamp Preview" : "OS Hero";
 const LEGACY_APP_NAME = "OS Boy";
 const DEVELOPER = "이충복";
 const CONTACT = "themercenary@duck.com";
@@ -73,6 +76,7 @@ const TRAY_PANEL_IDLE_DESTROY_MS = 10 * 1000;
 
 app.disableHardwareAcceleration();
 app.setName(APP_NAME);
+if (previewBuild) app.setPath("userData", path.join(app.getPath("appData"), APP_NAME));
 
 if (process.platform === "win32") {
   app.setAppUserModelId("com.themercenary.oshero");
@@ -211,7 +215,7 @@ function getPublicState() {
       version: currentVersion()
     },
     languageOptions: LANGUAGE_OPTIONS,
-    messages: { ...getMessages(language), ...companionMessages(language), ...wardrobeMessages(language), ...backgroundMessages(language), ...updateMessages(language), ...heroMessages(language), ...lootMessages(language) },
+    messages: { ...getMessages(language), ...companionMessages(language), ...wardrobeMessages(language), ...backgroundMessages(language), ...updateMessages(language), ...heroMessages(language), ...lootMessages(language), ...campMessages(language) },
     hairColors: HAIR_COLORS,
     itemThumbnails,
     eyeTypes: EYE_TYPES,
@@ -259,12 +263,26 @@ function notifyExpedition() {
 }
 
 function persistProgression(next) {
+  const previousRun = expedition?.camp?.field ? expedition.camp.run : null;
   store.saveProgression(next);
   progression = next;
   expedition = next.expedition;
   wallet = next.wallet;
   progressionError = false;
   expeditionSavedAt = performance.now();
+  const receipt = expedition.camp?.receipt;
+  if (!expedition.camp?.field && previousRun !== null && receipt?.run === previousRun &&
+      receipt.reason !== "withdraw" && settings.expeditionNotifications) {
+    try {
+      if (Notification.isSupported()) {
+        const msg = campMessages(currentLanguage());
+        const note = new Notification({ title: "OS Hero · " + msg["camp.returned"], silent: true,
+          body: "1-" + (receipt.stage + 1) + " " + msg["field."+destinations[receipt.stage].id+".name"] + " · " + msg["camp." + receipt.reason], icon: getAppIcon() });
+        note.on("click", () => showTrayPanel("companion"));
+        note.show();
+      }
+    } catch { /* OS delivery is best effort, independent of settlement. */ }
+  }
 }
 
 function settleExpedition(forceSave = false) {
@@ -305,12 +323,16 @@ function refreshExpeditionTimer() {
   expeditionTimer.unref();
 }
 
-function runExpeditionAction(action, value) {
+function runExpeditionAction(action, value, revision) {
+  if (revision !== undefined && revision !== expedition.camp.revision) throw new Error("Stale camp command");
   if (!character.identity && action !== "pause") throw new Error("Register your Hero first");
   if (action === "start" && (systemLocked || systemSuspended)) throw new Error("System is paused");
   // Validate before settling: malformed commands cannot change a running session.
   changeProgression(progression, action, value);
-  if (expedition.running) settleExpedition(true);
+  if (expedition.running) {
+    settleExpedition(true);
+    if (!expedition.camp.field) return getExpeditionState();
+  }
   persistProgression(changeProgression(progression, action, value));
   refreshExpeditionTimer();
   notifyAppState();
@@ -340,6 +362,7 @@ function systemResume() {
 }
 
 function migrateLegacyUserDataIfNeeded() {
+  if (previewBuild) return;
   if (process.env.OS_HERO_USER_DATA_DIR || process.env.OS_BOY_USER_DATA_DIR) return;
   const nextPath = app.getPath("userData");
   const legacyPath = path.join(app.getPath("appData"), LEGACY_APP_NAME);
@@ -610,6 +633,7 @@ async function fireReminder(questId) {
 }
 
 function applyLaunchAtLogin(enabled) {
+  if (previewBuild) return;
   const options = {
     openAtLogin: Boolean(enabled)
   };
@@ -940,8 +964,8 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle("expedition:action", (_event, payload) => {
-    if (!payload || !["start", "pause", "mode"].includes(payload.action)) throw new Error("Invalid expedition action");
-    return runExpeditionAction(payload.action, payload.mode);
+    if (!payload || !["start", "pause", "return", "sell", "surplus", "upgrade", "craft", "stance"].includes(payload.action) || !Number.isSafeInteger(payload.revision)) throw new Error("Invalid expedition action");
+    return runExpeditionAction(payload.action, payload.value, payload.revision);
   });
 
   ipcMain.handle("adventure:select-stage", (_event, stage) => runExpeditionAction("stage", stage));
@@ -965,6 +989,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle("inventory:set-hair-color", (_event, color) => {
+    if (expedition.camp.field) throw new Error("Town only");
     if (color !== null && !HAIR_COLORS.includes(color)) throw new Error("Invalid hair color");
     persistCharacter({ ...character, hairColor: color });
     return getPublicState();
@@ -1002,6 +1027,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle("inventory:update-equipment", (_event, payload) => {
+    if (expedition.camp.field) throw new Error("Town only");
     if (!payload || typeof payload !== "object") {
       throw new Error("Invalid equipment update payload.");
     }
@@ -1088,6 +1114,12 @@ function registerIpcHandlers() {
       ...settings,
       launchAtLogin: Boolean(enabled)
     });
+    return getPublicState();
+  });
+
+  ipcMain.handle("settings:expedition-notifications", (_event, enabled) => {
+    if (typeof enabled !== "boolean") throw new Error("Invalid notification preference");
+    saveSettings({ ...settings, expeditionNotifications: enabled }, { applyLaunchAtLogin: false });
     return getPublicState();
   });
 
@@ -1222,6 +1254,7 @@ function bootstrap() {
 
   updateManager = new UpdateManager({
     app,
+    updatesEnabled: !previewBuild,
     notifyState: notifyUpdateState,
     beforeInstall: () => prepareExit(true),
     onInstallError: () => { isQuitting = false; },
