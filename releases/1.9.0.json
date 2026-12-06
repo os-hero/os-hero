@@ -19,7 +19,7 @@
         "Receive an optional silent OS notification on clear or defeat. Existing Hero, gear, gold, quests, XP and unlocked stages are retained; your prior ledger is backed up."
       ]
     },
-    "zh-CN": {
+    "zh": {
       "summary": "在大本营整备，探索八个各具特色的区域。",
       "notes": [
         "出发前可查看地形、敌人特性和材料，选择速攻或防御。每次出征完成一个区域后回城并解锁下一关，不会自动再次出发。",
