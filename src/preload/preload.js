@@ -35,11 +35,7 @@ const api = {
   selectAdventureStage: (stage) => ipcRenderer.invoke("adventure:select-stage", stage),
   cancelCustomization: () => ipcRenderer.invoke("character:cancel-customization"),
   updateEquipment: (payload) => ipcRenderer.invoke("inventory:update-equipment", payload),
-  saveQuest: (payload) => ipcRenderer.invoke("quest:save", payload),
-  deleteQuest: (id) => ipcRenderer.invoke("quest:delete", id),
-  updateQuestStatus: (payload) => ipcRenderer.invoke("quest:update-status", payload),
-  openQuestUrl: (id) => ipcRenderer.invoke("quest:open-url", id),
-  openQuestDetailWindow: (id) => ipcRenderer.invoke("quest:open-detail-window", id),
+
   setLaunchAtLogin: (enabled) => ipcRenderer.invoke("settings:set-launch-at-login", enabled),
   setLanguage: (language) => ipcRenderer.invoke("settings:set-language", language),
   setAutoDownloadUpdates: (enabled) => ipcRenderer.invoke("settings:set-auto-download", enabled),
@@ -72,11 +68,7 @@ const api = {
     ipcRenderer.on("update:state", listener);
     return () => { ipcRenderer.removeListener("update:state", listener); };
   },
-  onShowQuestDetail: (callback) => {
-    const listener = (_event, questId) => callback(questId);
-    ipcRenderer.on("quest:show-detail", listener);
-    return () => { ipcRenderer.removeListener("quest:show-detail", listener); };
-  },
+
   closeWindow: () => ipcRenderer.invoke("window:close")
 };
 

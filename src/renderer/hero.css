@@ -1,3 +1,10 @@
+
+.town-square { position:relative; width:100%; aspect-ratio:8/5; background: url("../../public/assets/town-square.svg") center / 100% 100% no-repeat; image-rendering:pixelated; }
+.town-square .town-hero { position:absolute; width:24%; height:auto; left:38%; bottom:13%; image-rendering:pixelated; }
+.town-signs { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; }
+.shop-ware img { width:32px; height:32px; image-rendering:pixelated; }
+.shop-ware span { flex:1; min-width:5em; }
+.camp-row small { display:block; }
 .tray-page:has(> .hero-page) { display: flex; flex-direction: column; }
 .hero-page { display: flex; flex: 1 0 auto; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; color: var(--text, #202d29); }
 .hero-page * { min-width: 0; box-sizing: border-box; letter-spacing: 0; }

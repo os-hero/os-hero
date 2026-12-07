@@ -1,5 +1,5 @@
 const ko = {
-  "hero.existingNote": "함께하던 모습 그대로, 이름만 정해주세요. 착용 장비·보유 아이템·골드·퀘스트는 유지됩니다.",
+  "hero.existingNote": "함께하던 모습 그대로, 이름만 정해주세요. 착용 장비·보유 아이템·골드는 유지됩니다.",
   "hero.nav": "내 히어로", "hero.register": "히어로 등록", "hero.name": "이름", "hero.nameError": "이름은 한글·영문·숫자 등을 사용해 1~12자로 입력해주세요.",
   "hero.preview": "등록 전 미리보기", "hero.lock": "등록 후 기본 정보는 고정됩니다.", "hero.review": "등록 정보 확인", "hero.confirm": "등록하기", "hero.back": "다시 수정", "hero.later": "나중에",
   "hero.confirmNote": "이름·성별·피부색·눈은 등록 후 변경할 수 없습니다. 헤어와 장비는 인벤토리에서 변경할 수 있습니다.",
@@ -18,7 +18,7 @@ const ko = {
   "hero.stageLocked": "아직 도달하지 않은 구간입니다.", "hero.identityReadOnly": "등록된 기본 정보", "hero.hairColorSaved": "머리색을 적용했습니다."
 };
 const en = {
-  "hero.existingNote": "Keep the Hero you know. Choose a name; appearance, equipment, owned items, gold and quests stay unchanged.",
+  "hero.existingNote": "Keep the Hero you know. Choose a name; appearance, equipment, owned items and gold stay unchanged.",
   "hero.nav": "My Hero", "hero.register": "Register Hero", "hero.name": "Name", "hero.nameError": "Use 1-12 letters, numbers, spaces, dots, underscores or hyphens.",
   "hero.preview": "Before registration", "hero.lock": "Base details are fixed after registration.", "hero.review": "Review details", "hero.confirm": "Register", "hero.back": "Edit details", "hero.later": "Later",
   "hero.confirmNote": "Name, body, skin and eyes cannot be changed after registration. Change hair and equipment in Inventory.",
@@ -37,7 +37,7 @@ const en = {
   "hero.stageLocked": "This stage has not been reached yet.", "hero.identityReadOnly": "Registered base details", "hero.hairColorSaved": "Hair color applied."
 };
 const zh = {
-  "hero.existingNote": "保留熟悉的英雄，只需取个名字。外观、装备、已有物品、金币和任务保持不变。",
+  "hero.existingNote": "保留熟悉的英雄，只需取个名字。外观、装备、已有物品和金币保持不变。",
   "hero.nav": "我的英雄", "hero.register": "注册英雄", "hero.name": "名字", "hero.nameError": "请输入1至12个文字、数字或空格。",
   "hero.preview": "注册前预览", "hero.lock": "注册后基本信息将固定。", "hero.review": "确认注册信息", "hero.confirm": "注册", "hero.back": "返回修改", "hero.later": "稍后",
   "hero.confirmNote": "注册后无法更改名字、性别、肤色和眼睛。发型和装备可在背包中更改。",

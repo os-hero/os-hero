@@ -29,7 +29,6 @@ class AppStore {
     this.userDataPath = userDataPath;
     this.characterPath = path.join(userDataPath, "character.json");
     this.settingsPath = path.join(userDataPath, "settings.json");
-    this.questsPath = path.join(userDataPath, "quests.json");
     this.walletPath = path.join(userDataPath, "wallet.json");
     this.expeditionPath = path.join(userDataPath, "expedition.json");
     this.progressionPath = path.join(userDataPath, "progression.json");
@@ -122,14 +121,6 @@ class AppStore {
     writeJson(this.settingsPath, settings);
   }
 
-  loadQuests() {
-    return readJson(this.questsPath);
-  }
-
-  saveQuests(quests) {
-    writeJson(this.questsPath, { quests });
-  }
-
   loadWallet() {
     return readJson(this.walletPath);
   }
@@ -151,7 +142,6 @@ class AppStore {
       userData: this.userDataPath,
       character: this.characterPath,
       settings: this.settingsPath,
-      quests: this.questsPath,
       wallet: this.walletPath,
       expedition: this.expeditionPath,
       progression: this.progressionPath

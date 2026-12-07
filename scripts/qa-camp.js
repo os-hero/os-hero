@@ -13,12 +13,19 @@ function prepare({ write, base, scenario }) {
     a.stage=a.unlocked=7; a.counts[7]=4; a.counts[0]=0;
   }
   p.expedition.adventure.elapsedMs = P.battleState(p.expedition.adventure,p.expedition.camp).remainingMs - 500;
+  if (scenario === "camp-market") {
+    p.expedition.camp.field = false; p.expedition.camp.bag.scrap = 0;
+    p.expedition.camp.stock = {scrap:20,core:4,dust:12};
+    p.expedition.adventure.counts[0] = p.expedition.adventure.elapsedMs = 0;
+    p.wallet.gold = 120;
+  }
   write("progression.json",p);
   Notification.isSupported = () => true;
   Notification.prototype.show = function () { lastNotification=this; delivered++; };
 }
-async function run({ js, wait, check, scenario, profile, panel }) {
+async function run({ js, wait, check, scenario, profile, panel, capture }) {
   const get = () => js("window.osHeroApi.getState()");
+  const questPath = path.join(profile,"quests.json"), archived = fs.readFileSync(questPath,"utf8");
   await js("navigateTray('settings')");
   check("end notification defaults on",await js("document.getElementById('camp-notify').checked"));
   if (scenario === "camp-off") {
@@ -26,6 +33,37 @@ async function run({ js, wait, check, scenario, profile, panel }) {
     check("notification preference persists",JSON.parse(fs.readFileSync(path.join(profile,"settings.json"))).expeditionNotifications===false);
   }
   await js("navigateTray('companion')");
+  if (scenario === "camp-market") {
+    const click = async selector => { await js(`document.querySelector(${JSON.stringify(selector)}).click()`); await wait(140); };
+    await capture(panel,"town-square.png");
+    await click("[data-shop=forge]");
+    await click("[data-camp-action=shopBuy][data-value=ironMail]");
+    await click("[data-camp-action=equipMetal][data-value=ironMail]");
+    await click("[data-camp-action=upgradeArmor]");
+    await click("[data-camp-action=etchRune][data-value=armor]");
+    let now = await get();
+    check("metal purchase, forging and rune affect real vitality",now.wallet.gold===100 && now.expedition.battle.stats.vitality===15);
+    await click("[data-camp-action=socket][data-value=armor]");
+    await click("[data-camp-action=enchant][data-value=armor]");
+    now=await get();
+    check("gem and enchant change derived stats",now.expedition.battle.stats.dexterity===7 && now.expedition.battle.stats.luck===6);
+    const armor = now.hero.frames;
+    await click("[data-shop=tailor]"); await click("[data-value=linen_coat]");
+    await js("window.osHeroApi.updateEquipment({action:'equip',itemId:'linen_coat'})");
+    now = await get();
+    check("fabric overrides metal in every frame without combat effect",now.hero.frames.every((f,i)=>f!==armor[i]) && now.expedition.battle.stats.vitality===15);
+    await js("window.osHeroApi.updateEquipment({action:'unequip',slot:'clothes'})");
+    now = await get();
+    check("clearing fashion restores identical armor frames", JSON.stringify(armor)===JSON.stringify(now.hero.frames));
+    for (const width of [760,390,320]) {
+      panel.setSize(width,600); await wait(100);
+      for (const shop of ["forge","tailor","shop"]) {
+        await click("[data-shop="+shop+"]");
+        check("shop fits "+width+" "+shop, await js("appRoot.scrollWidth<=appRoot.clientWidth+1"));
+      }
+    }
+    return;
+  }
   check("outfit locked while paused in field",await js("window.osHeroApi.setHairColor(null).then(()=>false,()=>true)"));
   await js("document.getElementById('camp-toggle').click()");
   if (scenario === "camp-defeat") {
@@ -59,6 +97,11 @@ async function run({ js, wait, check, scenario, profile, panel }) {
   await js("document.querySelector('.camp-forge').open=true;document.querySelector('[data-camp-action=upgrade]').click()");
   await wait(200);
   check("forge charges confirmed stock", (await get()).expedition.camp.rank===1 && (await get()).expedition.camp.stock.core===0);
+  await js("document.querySelector('[data-shop=tailor]').click();document.querySelector('[data-value=linen_coat]').click()");
+  await wait(200);
+  check("tailor sells once and keeps shop open", (await get()).wallet.gold === 5 && (await get()).items.some(i=>i.id==="linen_coat") && await js("document.querySelector('.camp-tailor').open"));
+  check("town hero uses transparent canonical frames", await js("document.querySelector('.town-hero').src === state.hero.frames[Number(document.querySelector('.town-hero').dataset.heroFrame)]"));
+  check("legacy quests archived, not exposed", archived===fs.readFileSync(questPath,"utf8") && !s.quests && await js("!window.osHeroApi.saveQuest && !document.getElementById('adventure-quests')"));
   check("no notification replay after town action",delivered===(scenario==="camp-off"?0:1));
   await js("document.getElementById('camp-stage').value='1';document.getElementById('camp-stage').dispatchEvent(new Event('change'))");
   await wait(150); await js("document.getElementById('camp-toggle').click()"); await wait(150);

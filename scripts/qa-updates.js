@@ -76,13 +76,7 @@ async function run({ panel, app, profile, output, check, capture, wait, qaUpdate
   check("cancelled restart retains exact draft", await js("document.getElementById('body-color').value==='#ABCDEF'"));
   await js("document.getElementById('body-color').value=state.character.bodyColor;document.getElementById('body-color').dispatchEvent(new Event('input'));persistTrayUi()");
   check("restoring the original registration draft clears its unsaved guard", await until("!hasUnsavedTrayChanges() && document.getElementById('body-color')?.value===state.character.bodyColor"));
-  await go("quests");
-  await js("document.getElementById('new-quest-button').click();document.querySelector('[data-quest-type=adventure]').click();document.getElementById('quest-title').value='update draft';persistTrayUi()");
-  await go("updates"); const dialogsBefore = qa.dialogs.length;
-  await js("window.osHeroApi.quitApp()");
-  check("normal quit also protects quest draft", qa.dialogs.length === dialogsBefore + 1 && !panel.isDestroyed());
-  await go("quests"); await js("document.getElementById('cancel-quest-button').click()");
-  check("quest cancellation removes the pending draft before restart", await until("questRoute.mode==='list' && !hasUnsavedTrayChanges()"));
+  check("retired quest API is unavailable", await js("!window.osHeroApi.saveQuest"));
   await go("updates");
   fs.mkdirSync(path.join(profile,"progression.json.tmp"));
   const beforeFailure = await js("({route:trayRoute,hasUnsavedChanges:hasUnsavedTrayChanges(),draft:customizationDraft,formValues:structuredClone(trayUi.formValues)})");

@@ -8,7 +8,7 @@ async function main() {
   const only = ["--camp", "--loot", "--hero-rpg", "--idle", "--wardrobe", "--backgrounds", "--unequip", "--tray-shell", "--inventory-layout", "--guild", "--updates"].find((flag) => process.argv.includes(flag));
   const registration = [["--hero-new"], ["--hero-new-restart"], ["--hero-rpg"], ["--hero-restart"]];
   const loot = [["--loot"], ["--loot-restart"], ["--loot-failure"], ["--loot-shop"]];
-const scenarios = only === "--camp" ? [["--camp"], ["--camp-off"], ["--camp-defeat"]] : only === "--loot" ? loot : only === "--hero-rpg" ? registration : only === "--unequip" ? [["--unequip"], ["--unequip-restart"]] : only ? [[only]] : [["--camp"], ["--camp-off"], ["--camp-defeat"], ["--idle"], ["--wardrobe"], ["--backgrounds"], ["--unequip"], ["--unequip-restart"], ["--inventory-layout"], ["--tray-shell"], ["--guild"], ["--updates"], ...registration];
+const scenarios = only === "--camp" ? [["--camp"], ["--camp-off"], ["--camp-defeat"], ["--camp-market"]] : only === "--loot" ? loot : only === "--hero-rpg" ? registration : only === "--unequip" ? [["--unequip"], ["--unequip-restart"]] : only ? [[only]] : [["--camp"], ["--camp-off"], ["--camp-defeat"], ["--camp-market"], ["--idle"], ["--wardrobe"], ["--backgrounds"], ["--unequip"], ["--unequip-restart"], ["--inventory-layout"], ["--tray-shell"], ["--guild"], ["--updates"], ...registration];
   for (const args of scenarios) {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), "oshero-qa-"));
     try {

@@ -171,7 +171,7 @@ installer. Auto-update is much more reliable when releases are signed.
 2. Open the generated `.dmg` or `.zip` from `release/`.
 3. Move `OS Hero.app` to Applications and run it.
 4. The app lives in the Menu Bar. Use the Menu Bar icon to open Hero,
-   inventory, quests, settings, app info, or quit.
+   inventory, expeditions, settings, app info, or quit.
 
 For production distribution, add Apple Developer signing and notarization to the
 `electron-builder` configuration.
@@ -181,7 +181,7 @@ For production distribution, add Apple Developer signing and notarization to the
 1. Build on Windows with `npm run dist:win`.
 2. Run the generated NSIS installer or portable executable from `release/`.
 3. The app lives in the System Tray. Use the tray icon to open Hero,
-   inventory, quests, settings, app info, or quit.
+   inventory, expeditions, settings, app info, or quit.
 
 Windows packages are best produced on Windows to avoid cross-build toolchain
 issues.
@@ -195,7 +195,7 @@ macOS:
 ```text
 ~/Library/Application Support/OS Hero/character.json
 ~/Library/Application Support/OS Hero/settings.json
-~/Library/Application Support/OS Hero/quests.json
+~/Library/Application Support/OS Hero/progression.json
 ```
 
 Windows:
@@ -203,7 +203,7 @@ Windows:
 ```text
 %APPDATA%\OS Hero\character.json
 %APPDATA%\OS Hero\settings.json
-%APPDATA%\OS Hero\quests.json
+%APPDATA%\OS Hero\progression.json
 ```
 
 Stored character shape:
@@ -233,27 +233,7 @@ Stored settings shape:
 }
 ```
 
-Stored quests shape:
-
-```json
-{
-  "quests": [
-    {
-      "id": "uuid",
-      "type": "adventure",
-      "title": "Prepare launch notes",
-      "status": "todo",
-      "body": "Write down the next mission for the hero.",
-      "url": "",
-      "remindAt": null,
-      "createdAt": "2026-05-30T00:00:00.000Z",
-      "updatedAt": "2026-05-30T00:00:00.000Z",
-      "notifiedAt": null,
-      "version": "0.1.13"
-    }
-  ]
-}
-```
+Legacy `quests.json` files remain on disk. The app no longer opens or updates them.
 
 When OS Hero starts for the first time after the rename, it copies existing
 `OS Boy` character and settings JSON files into the new `OS Hero` user data
@@ -269,7 +249,7 @@ a `Language` submenu with:
 - 中文（简体）
 
 Changing the language saves `settings.language` and immediately refreshes the
-tray menu plus any open Hero, inventory, quests, settings, or about windows.
+tray menu plus any open Hero, inventory, expeditions, settings, or about windows.
 Existing settings without a language value are normalized to English.
 
 ## Auto Launch
@@ -338,33 +318,30 @@ If the item needs a new visual layer, add drawing logic in
 enforces one equipped item per slot. Equipping saves immediately and refreshes
 the tray icon.
 
-## Quests
+## Town and expeditions
 
-The Menu Bar / System Tray includes a `Quests` menu between Inventory and
-Settings.
+Depart from town to explore an unlocked field. Clear the field, withdraw or lose a
+battle to return with the expedition bag. The Hero does not automatically depart again.
+Enable expedition notifications in Settings to receive a completion notice.
 
-- Adventure Log: memo-style quest with title, status, and body.
-- Bookmark Record: title and web address. It has no status and opens the URL in
-  the user's default browser from the detail view.
-- Reminder: title, body, status, and reminder time. Electron schedules a local
-  OS notification; clicking the notification opens the quest detail window.
+- Forge: buy and equip metal weapons and armor. Spend field materials to temper
+  a slot (+5 maximum). Its upgrades carry over when replacing its equipment.
+  The basic weapon retains the pre-market weapon rank.
+- Rune engraving: the first level is guaranteed. Higher levels cost two dust and
+  two scrap per attempt. An attempt has a 50% success rate and the third attempt
+  at a level is guaranteed. Runes stop at +3.
+- A socket adds one Dexterity. Enchanting adds two Luck per step, up to two steps.
+  These bonuses apply only while metal gear is equipped.
+- Clothier: buy fabric fashion, then wear it from Inventory. It changes appearance,
+  never combat stats. Remove fashion to reveal armor; with neither equipped, the
+  Hero wears the base outfit. Handheld cosmetics similarly override weapon art.
+- Market: sell materials for gold. Shop and gear commands are unavailable in the
+  field, including while paused. Wallet, purchases and upgrades commit together.
 
-Quest status values are `todo`, `in_progress`, `done`, and `on_hold`. Status can
-be changed from the quest table, the read-only detail view, or the edit form.
-Quest data is stored in `quests.json`.
-
-When a reminder is saved, OS Hero checks notification support and requests
-notification permission through the renderer's Web Notifications API if needed.
-If permission is denied, the reminder is not saved until the user allows OS Hero
-notifications in system settings. At delivery time, the app records a reminder
-as notified only after Electron reports that the OS notification was shown.
-
-Platform notes:
-
-- macOS requires notification permission. Production builds should be signed so
-  notification click events are reliable.
-- Windows does not show the same app-level permission prompt, but notifications
-  can still be blocked by system notification settings, Focus Assist, or policy.
+Reference mechanics: [equipment](https://mabinogimobile.nexon.com/Info/Guide/2751101),
+[rune enhancement](https://mabinogimobile.nexon.com/Info/Guide/2751136) and
+[automatic equipment categories](https://mabinogimobile.nexon.com/Info/Guide/3521939).
+OS Hero uses its own balance, art and equipment catalog.
 
 ## Implemented MVP Scope
 
@@ -383,10 +360,8 @@ Platform notes:
 - JSON local persistence and reload on next run.
 - Inventory window with Head, Clothes, and Tools tabs.
 - One equipped item per head, clothes, and tool slot.
-- Quests window with Adventure Log, Bookmark Record, and Reminder types.
-- Quest table with newest-first ordering, pagination, detail view, edit, delete,
-  and inline status updates.
-- Local OS notifications for reminder quests.
+- Pixel town, field expeditions, material trading, metal gear and cosmetic fashion.
+- Optional OS notifications on expedition completion.
 - Windows resize to the rendered content height on open while staying inside the
   OS work area.
 - Settings window with Launch at login, version, developer, contact, copyright.

@@ -11,7 +11,7 @@ let motionUnsubscribe = null;
 let updateUnsubscribe = null;
 let stateUnsubscribe = null;
 let walletUnsubscribe = null;
-let questDetailUnsubscribe = null;
+
 let expeditionUnsubscribe = null;
 let customizationDraft = null;
 let customizationHairDirty = false;
@@ -22,13 +22,7 @@ let inventoryActionPending = false;
 let inventoryError = "";
 const previewRequests = new WeakMap();
 const CHARACTER_PREVIEW_SCALE = 8;
-let questRoute = {
-  mode: "list",
-  type: null,
-  id: null,
-  editing: false,
-  page: 1
-};
+
 
 function isValidHexColor(value) {
   return /^#[0-9A-Fa-f]{6}$/.test(value);
@@ -121,7 +115,7 @@ function genderDescription(gender) {
 async function updatePreview(imgElement, character, scale = CHARACTER_PREVIEW_SCALE) {
   const request = (previewRequests.get(imgElement) || 0) + 1;
   previewRequests.set(imgElement, request);
-  const canonical = JSON.stringify(character) === state.hero?.key;
+  const canonical = JSON.stringify(character) === state.hero?.draftKey;
   const frame = previewFrame;
   const src = canonical ? state.hero.sceneFrames[frame] : await api.renderScene(character, frame, 1);
   if (imgElement.isConnected && previewRequests.get(imgElement) === request) {
@@ -434,536 +428,6 @@ function renderInventory() {
   render();
 }
 
-function questTypeName(type) {
-  return text(`quest.type.${type}`);
-}
-
-function questTypeDescription(type) {
-  return text(`quest.type.${type}.description`);
-}
-
-function questStatusName(status) {
-  return text(`quest.status.${status}`);
-}
-
-function questHasStatus(questOrType) {
-  const type = typeof questOrType === "string" ? questOrType : questOrType.type;
-  const match = state.questTypes.find((questType) => questType.id === type);
-  return match ? match.hasStatus : true;
-}
-
-function questById(id) {
-  return (state.quests || []).find((quest) => quest.id === id) || null;
-}
-
-function sortedQuests() {
-  return [...(state.quests || [])].sort((a, b) => {
-    return (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
-  });
-}
-
-function formatDateTime(value) {
-  if (!value) {
-    return "-";
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "-";
-  }
-
-  return date.toLocaleString(languageLocale());
-}
-
-function toDateTimeLocal(value) {
-  const fallback = new Date(Date.now() + 60 * 60 * 1000);
-  const date = value ? new Date(value) : fallback;
-  const normalized = Number.isNaN(date.getTime()) ? fallback : date;
-  const localTime = new Date(normalized.getTime() - normalized.getTimezoneOffset() * 60 * 1000);
-  return localTime.toISOString().slice(0, 16);
-}
-
-function fromDateTimeLocal(value) {
-  if (!value) {
-    return null;
-  }
-
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
-async function ensureNotificationPermission() {
-  if (!("Notification" in window) || typeof window.Notification.requestPermission !== "function") {
-    return {
-      granted: false,
-      message: text("quest.validation.notificationUnsupported")
-    };
-  }
-
-  if (window.Notification.permission === "granted") {
-    return { granted: true, message: "" };
-  }
-
-  if (window.Notification.permission === "denied") {
-    return {
-      granted: false,
-      message: text("quest.validation.notificationDenied")
-    };
-  }
-
-  const permission = await window.Notification.requestPermission();
-  return permission === "granted"
-    ? { granted: true, message: "" }
-    : {
-        granted: false,
-        message: text("quest.validation.notificationDenied")
-      };
-}
-
-function renderQuestStatusSelect(quest) {
-  if (!questHasStatus(quest)) {
-    return `<span>${textHtml("quest.noStatus")}</span>`;
-  }
-
-  return `
-    <select class="quest-status-select" data-quest-status="${escapeHtml(quest.id)}" aria-label="${textHtml("quest.status")}">
-      ${state.questStatuses
-        .map(
-          (status) => `
-            <option value="${escapeHtml(status.id)}" ${quest.status === status.id ? "selected" : ""}>
-              ${escapeHtml(questStatusName(status.id))}
-            </option>
-          `
-        )
-        .join("")}
-    </select>
-  `;
-}
-
-function bindQuestStatusSelects() {
-  appRoot.querySelectorAll("[data-quest-status]").forEach((select) => {
-    select.addEventListener("click", (event) => {
-      event.stopPropagation();
-    });
-
-    select.addEventListener("change", async () => {
-      state = await api.updateQuestStatus({
-        id: select.dataset.questStatus,
-        status: select.value
-      });
-      renderQuests();
-    });
-  });
-}
-
-function renderQuestPagination(totalPages) {
-  if (totalPages <= 1) {
-    return "";
-  }
-
-  return `
-    <div class="pagination-row">
-      <button data-quest-page="prev" ${questRoute.page <= 1 ? "disabled" : ""}>${textHtml("common.previous")}</button>
-      <span>${textHtml("quest.pageInfo", { page: questRoute.page, total: totalPages })}</span>
-      <button data-quest-page="next" ${questRoute.page >= totalPages ? "disabled" : ""}>${textHtml("common.next")}</button>
-    </div>
-  `;
-}
-
-function renderQuestList() {
-  const quests = sortedQuests();
-  const pageSize = state.questPageSize || 8;
-  const totalPages = Math.max(1, Math.ceil(quests.length / pageSize));
-  questRoute.page = Math.min(Math.max(questRoute.page || 1, 1), totalPages);
-  const offset = (questRoute.page - 1) * pageSize;
-  const pageItems = quests.slice(offset, offset + pageSize);
-
-  appRoot.innerHTML = `
-    <div>
-      <div class="title-row">
-        <h1 class="window-title">${textHtml("window.quests")}</h1>
-        <button class="primary-button" id="new-quest-button">${textHtml("quest.new")}</button>
-      </div>
-      <section class="quest-panel">
-        <table class="quest-table">
-          <thead>
-            <tr>
-              <th>${textHtml("quest.type")}</th>
-              <th>${textHtml("quest.title")}</th>
-              <th>${textHtml("quest.status")}</th>
-              <th>${textHtml("quest.createdAt")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              pageItems.length
-                ? pageItems
-                    .map(
-                      (quest) => `
-                        <tr class="quest-row" tabindex="0" data-quest-id="${escapeHtml(quest.id)}">
-                          <td data-label="${textHtml("quest.type")}">${escapeHtml(questTypeName(quest.type))}</td>
-                          <td data-label="${textHtml("quest.title")}" class="quest-title-cell">${escapeHtml(quest.title)}</td>
-                          <td data-label="${textHtml("quest.status")}">${renderQuestStatusSelect(quest)}</td>
-                          <td data-label="${textHtml("quest.createdAt")}">${escapeHtml(formatDateTime(quest.createdAt))}</td>
-                        </tr>
-                      `
-                    )
-                    .join("")
-                : `
-                  <tr>
-                    <td colspan="4">
-                      <div class="empty-state">${textHtml("quest.empty")}</div>
-                    </td>
-                  </tr>
-                `
-            }
-          </tbody>
-        </table>
-        ${renderQuestPagination(totalPages)}
-      </section>
-    </div>
-  `;
-
-  document.getElementById("new-quest-button").addEventListener("click", () => {
-    questRoute = { mode: "type", type: null, id: null, editing: false, page: questRoute.page };
-    renderQuests();
-  });
-
-  appRoot.querySelectorAll("[data-quest-id]").forEach((row) => {
-    row.onkeydown = (event) => { if (event.target === row && ["Enter", " "].includes(event.key)) { event.preventDefault(); row.click(); } };
-    row.addEventListener("click", (event) => {
-      if (event.target.closest("select, button, a")) {
-        return;
-      }
-
-      questRoute = {
-        mode: "detail",
-        type: null,
-        id: row.dataset.questId,
-        editing: false,
-        page: questRoute.page
-      };
-      renderQuests();
-    });
-  });
-
-  appRoot.querySelectorAll("[data-quest-page]").forEach((button) => {
-    button.addEventListener("click", () => {
-      questRoute.page += button.dataset.questPage === "next" ? 1 : -1;
-      renderQuests();
-    });
-  });
-
-  bindQuestStatusSelects();
-  requestWindowFit();
-}
-
-function renderQuestTypePicker() {
-  appRoot.innerHTML = `
-    <div>
-      <h1 class="window-title">${textHtml("quest.selectType")}</h1>
-      <section class="quest-panel">
-        <div class="quest-type-grid">
-          ${state.questTypes
-            .map(
-              (questType) => `
-                <button class="choice-button quest-type-button" data-quest-type="${escapeHtml(questType.id)}">
-                  <strong>${escapeHtml(questTypeName(questType.id))}</strong>
-                  <span>${escapeHtml(questTypeDescription(questType.id))}</span>
-                </button>
-              `
-            )
-            .join("")}
-        </div>
-        <div class="action-row">
-          <button id="back-to-quest-list">${textHtml("common.back")}</button>
-        </div>
-      </section>
-    </div>
-  `;
-
-  appRoot.querySelectorAll("[data-quest-type]").forEach((button) => {
-    button.addEventListener("click", () => {
-      questRoute = {
-        mode: "form",
-        type: button.dataset.questType,
-        id: null,
-        editing: true,
-        page: questRoute.page
-      };
-      renderQuests();
-    });
-  });
-
-  document.getElementById("back-to-quest-list").addEventListener("click", () => {
-    questRoute = { mode: "list", type: null, id: null, editing: false, page: questRoute.page };
-    renderQuests();
-  });
-  requestWindowFit();
-}
-
-function renderQuestForm() {
-  const existing = questRoute.id ? questById(questRoute.id) : null;
-  const type = questRoute.type || (existing && existing.type) || "adventure";
-  const draft = existing || {
-    id: null,
-    type,
-    title: "",
-    status: "todo",
-    body: "",
-    url: "",
-    remindAt: null
-  };
-
-  appRoot.innerHTML = `
-    <div>
-      <h1 class="window-title">${escapeHtml(existing ? text("common.edit") : text("quest.new"))}</h1>
-      <section class="quest-panel quest-form-panel">
-        <div class="info-line">
-          <dt>${textHtml("quest.type")}</dt>
-          <dd>${escapeHtml(questTypeName(type))}</dd>
-        </div>
-        <div class="field-group">
-          <label class="field-title" for="quest-title">${textHtml("quest.title")}</label>
-          <input class="text-input" id="quest-title" value="${escapeHtml(draft.title)}" />
-        </div>
-        ${
-          questHasStatus(type)
-            ? `
-              <div class="field-group">
-                <label class="field-title" for="quest-status">${textHtml("quest.status")}</label>
-                <select class="text-input" id="quest-status">
-                  ${state.questStatuses
-                    .map(
-                      (status) => `
-                        <option value="${escapeHtml(status.id)}" ${draft.status === status.id ? "selected" : ""}>
-                          ${escapeHtml(questStatusName(status.id))}
-                        </option>
-                      `
-                    )
-                    .join("")}
-                </select>
-              </div>
-              <div class="field-group">
-                <label class="field-title" for="quest-body">${textHtml("quest.body")}</label>
-                <textarea class="text-input textarea-input" id="quest-body">${escapeHtml(draft.body)}</textarea>
-              </div>
-            `
-            : `
-              <div class="field-group">
-                <label class="field-title" for="quest-url">${textHtml("quest.url")}</label>
-                <input class="text-input" id="quest-url" value="${escapeHtml(draft.url)}" spellcheck="false" />
-              </div>
-            `
-        }
-        ${
-          type === "reminder"
-            ? `
-              <div class="field-group">
-                <label class="field-title" for="quest-remind-at">${textHtml("quest.remindAt")}</label>
-                <input class="text-input" id="quest-remind-at" type="datetime-local" value="${escapeHtml(toDateTimeLocal(draft.remindAt))}" />
-              </div>
-            `
-            : ""
-        }
-        <p class="error-text" id="quest-error"></p>
-        <div class="action-row">
-          <button id="cancel-quest-button">${textHtml("common.cancel")}</button>
-          <button class="primary-button" id="save-quest-button">${textHtml("common.save")}</button>
-        </div>
-      </section>
-    </div>
-  `;
-
-  const errorText = document.getElementById("quest-error");
-  const saveButton = document.getElementById("save-quest-button");
-  const cancelButton = document.getElementById("cancel-quest-button");
-
-  saveButton.addEventListener("click", async () => {
-    const payload = {
-      id: existing ? existing.id : null,
-      type,
-      title: document.getElementById("quest-title").value
-    };
-
-    if (questHasStatus(type)) {
-      payload.status = document.getElementById("quest-status").value;
-      payload.body = document.getElementById("quest-body").value;
-    } else {
-      payload.url = document.getElementById("quest-url").value;
-    }
-
-    if (type === "reminder") {
-      payload.remindAt = fromDateTimeLocal(document.getElementById("quest-remind-at").value);
-      if (!payload.remindAt) {
-        errorText.textContent = text("quest.validation.remindAt");
-        return;
-      }
-
-      const permission = await ensureNotificationPermission();
-      if (!permission.granted) {
-        errorText.textContent = permission.message;
-        return;
-      }
-    }
-
-    try {
-      state = await api.saveQuest(payload);
-      if (view === "tray") clearTrayForm();
-      questRoute = { mode: "list", type: null, id: null, editing: false, page: 1 };
-      renderQuests();
-    } catch (error) {
-      errorText.textContent = error.message || String(error);
-    }
-  });
-
-  cancelButton.addEventListener("click", () => {
-    if (view === "tray") clearTrayForm();
-    questRoute = existing
-      ? { mode: "detail", type: null, id: existing.id, editing: false, page: questRoute.page }
-      : { mode: "list", type: null, id: null, editing: false, page: questRoute.page };
-    renderQuests();
-  });
-  requestWindowFit();
-}
-
-function renderQuestDetail() {
-  const quest = questById(questRoute.id);
-  if (!quest) {
-    questRoute = { mode: "list", type: null, id: null, editing: false, page: questRoute.page };
-    renderQuestList();
-    return;
-  }
-
-  if (questRoute.editing) {
-    renderQuestForm();
-    return;
-  }
-
-  appRoot.innerHTML = `
-    <div>
-      <div class="title-row">
-        <h1 class="window-title">${textHtml("quest.detail")}</h1>
-        <button id="back-to-quests">${textHtml("common.back")}</button>
-      </div>
-      <section class="quest-panel quest-detail-panel">
-        <dl class="info-list">
-          <div class="info-line">
-            <dt>${textHtml("quest.type")}</dt>
-            <dd>${escapeHtml(questTypeName(quest.type))}</dd>
-          </div>
-          <div class="info-line">
-            <dt>${textHtml("quest.title")}</dt>
-            <dd>${escapeHtml(quest.title)}</dd>
-          </div>
-          <div class="info-line">
-            <dt>${textHtml("quest.status")}</dt>
-            <dd>${renderQuestStatusSelect(quest)}</dd>
-          </div>
-          <div class="info-line">
-            <dt>${textHtml("quest.createdAt")}</dt>
-            <dd>${escapeHtml(formatDateTime(quest.createdAt))}</dd>
-          </div>
-          <div class="info-line">
-            <dt>${textHtml("quest.updatedAt")}</dt>
-            <dd>${escapeHtml(formatDateTime(quest.updatedAt))}</dd>
-          </div>
-          ${
-            quest.type === "reminder"
-              ? `
-                <div class="info-line">
-                  <dt>${textHtml("quest.remindAt")}</dt>
-                  <dd>${escapeHtml(formatDateTime(quest.remindAt))}</dd>
-                </div>
-              `
-              : ""
-          }
-        </dl>
-        ${
-          quest.type === "bookmark"
-            ? `
-              <button class="bookmark-snippet" id="open-bookmark-button">
-                <span class="badge">${textHtml("quest.bookmarkSnippet")}</span>
-                <strong>${escapeHtml(quest.title)}</strong>
-                <span>${escapeHtml(quest.url)}</span>
-              </button>
-            `
-            : `
-              <div class="quest-body-block">
-                <span class="field-title">${textHtml("quest.body")}</span>
-                <p>${escapeHtml(quest.body || "-")}</p>
-              </div>
-            `
-        }
-        <div class="action-row">
-          ${
-            quest.type === "bookmark"
-              ? `<button id="open-link-button">${textHtml("quest.openLink")}</button>`
-              : ""
-          }
-          <button id="delete-quest-button">${textHtml("common.delete")}</button>
-          <button class="primary-button" id="edit-quest-button">${textHtml("common.edit")}</button>
-        </div>
-      </section>
-    </div>
-  `;
-
-  document.getElementById("back-to-quests").addEventListener("click", () => {
-    questRoute = { mode: "list", type: null, id: null, editing: false, page: questRoute.page };
-    renderQuests();
-  });
-
-  document.getElementById("edit-quest-button").addEventListener("click", () => {
-    questRoute = { ...questRoute, editing: true, type: quest.type };
-    renderQuests();
-  });
-
-  document.getElementById("delete-quest-button").addEventListener("click", async () => {
-    if (!window.confirm(text("quest.deleteConfirm"))) {
-      return;
-    }
-
-    state = await api.deleteQuest(quest.id);
-    questRoute = { mode: "list", type: null, id: null, editing: false, page: questRoute.page };
-    renderQuests();
-  });
-
-  const openLink = async () => {
-    state = await api.openQuestUrl(quest.id);
-  };
-  const openLinkButton = document.getElementById("open-link-button");
-  const openBookmarkButton = document.getElementById("open-bookmark-button");
-  if (openLinkButton) {
-    openLinkButton.addEventListener("click", openLink);
-  }
-  if (openBookmarkButton) {
-    openBookmarkButton.addEventListener("click", openLink);
-  }
-
-  bindQuestStatusSelects();
-  requestWindowFit();
-}
-
-function renderQuests() {
-  if (view === "tray") scheduleTrayUiSave();
-  if (questRoute.mode === "type") {
-    renderQuestTypePicker();
-    return;
-  }
-
-  if (questRoute.mode === "form") {
-    renderQuestForm();
-    return;
-  }
-
-  if (questRoute.mode === "detail") {
-    renderQuestDetail();
-    return;
-  }
-
-  renderQuestList();
-}
-
 function formatUpdateCheckedAt(value) {
   if (!value) {
     return text("common.notChecked");
@@ -1124,7 +588,7 @@ function renderSettings() {
           <strong>${textHtml("common.storage")}</strong>
           <span>${escapeHtml(state.storage.character)}</span>
           <span>${escapeHtml(state.storage.settings)}</span>
-          <span>${escapeHtml(state.storage.quests)}</span>
+
           <span>${escapeHtml(state.storage.wallet)}</span>
         </div>
       </section>
@@ -1193,59 +657,6 @@ function renderAbout() {
   requestWindowFit();
 }
 
-function formatTrayDateTime(value) {
-  if (!value) {
-    return "-";
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "-";
-  }
-
-  return date.toLocaleString(languageLocale(), {
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit"
-  });
-}
-
-function trayPanelQuests() {
-  return sortedQuests()
-    .filter((quest) => {
-      return questHasStatus(quest) ? quest.status !== "done" : true;
-    })
-    .slice(0, 6);
-}
-
-function renderTrayQuestRows(quests) {
-  if (quests.length === 0) {
-    return `
-      <tr>
-        <td colspan="4">
-          <div class="tray-empty">${textHtml("quest.empty")}</div>
-        </td>
-      </tr>
-    `;
-  }
-
-  return quests
-    .map(
-      (quest) => `
-        <tr class="tray-quest-row" data-tray-quest="${escapeHtml(quest.id)}">
-          <td>${escapeHtml(questTypeName(quest.type))}</td>
-          <td class="quest-title-cell">${escapeHtml(quest.title)}</td>
-          <td>
-            <span class="tray-status-pill">${escapeHtml(questHasStatus(quest) ? questStatusName(quest.status) : text("quest.noStatus"))}</span>
-          </td>
-          <td>${escapeHtml(formatTrayDateTime(quest.createdAt))}</td>
-        </tr>
-      `
-    )
-    .join("");
-}
-
 function renderTrayPanel() {
   renderCompanionPanel();
 }
@@ -1257,7 +668,7 @@ function renderCurrentView() {
   const route = currentView();
   if (route === "companion") renderTrayPanel();
   else if (route === "inventory") renderInventory();
-  else if (route === "quests") renderQuests();
+
   else if (route === "settings") renderSettings();
   else if (route === "about") renderAbout();
   else if (route === "updates") renderTrayUpdates();
@@ -1271,15 +682,15 @@ async function main() {
   applyHeroMotion(state.hero.motion);
   if (view === "tray") {
     restoreTraySession(await api.getTraySession());
-    api.onTrayNavigate(({ route, questId }) => navigateTray(route, questId));
+    api.onTrayNavigate(({ route }) => navigateTray(route));
     api.onCaptureTraySession(persistTrayUi);
   }
   renderCurrentView();
 
   stateUnsubscribe = api.onAppState((nextState) => {
-    const unchanged = JSON.stringify(state.character) === JSON.stringify(nextState.character) && state.settings.language === nextState.settings.language && state.expedition?.camp?.field === nextState.expedition?.camp?.field;
+    const unchanged = state.hero.key === nextState.hero.key && JSON.stringify(state.character) === JSON.stringify(nextState.character) && state.settings.language === nextState.settings.language && state.expedition?.camp?.field === nextState.expedition?.camp?.field;
     const itemsChanged = JSON.stringify(state.items.map(item => item.id)) !== JSON.stringify(nextState.items.map(item => item.id));
-    const growthChanged = state.expedition?.adventure?.xp !== nextState.expedition?.adventure?.xp || state.expedition?.adventure?.victories !== nextState.expedition?.adventure?.victories || state.expedition?.adventure?.defeats !== nextState.expedition?.adventure?.defeats;
+    const growthChanged = JSON.stringify(state.expedition?.battle?.stats) !== JSON.stringify(nextState.expedition?.battle?.stats) || state.expedition?.adventure?.xp !== nextState.expedition?.adventure?.xp || state.expedition?.adventure?.victories !== nextState.expedition?.adventure?.victories || state.expedition?.adventure?.defeats !== nextState.expedition?.adventure?.defeats;
     captureTrayUi();
     state = nextState;
     applyHeroMotion(state.hero.motion);
@@ -1311,18 +722,7 @@ async function main() {
     });
   }
 
-  if ((view === "quests" || view === "tray") && api.onShowQuestDetail) {
-    questDetailUnsubscribe = api.onShowQuestDetail((questId) => {
-      questRoute = {
-        mode: "detail",
-        type: null,
-        id: questId,
-        editing: false,
-        page: questRoute.page
-      };
-      renderQuests();
-    });
-  }
+
 }
 
 window.addEventListener("beforeunload", () => {
@@ -1342,9 +742,7 @@ window.addEventListener("beforeunload", () => {
     walletUnsubscribe();
   }
 
-  if (questDetailUnsubscribe) {
-    questDetailUnsubscribe();
-  }
+
 });
 
 document.addEventListener("visibilitychange", () => {

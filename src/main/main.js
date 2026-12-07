@@ -54,18 +54,7 @@ const {
   normalizeLanguage,
   translate
 } = require("../shared/i18n");
-const {
-  DEFAULT_QUEST_STATUS,
-  QUEST_PAGE_SIZE,
-  QUEST_STATUSES,
-  QUEST_TYPES,
-  isValidQuestStatus,
-  isValidQuestType,
-  normalizeQuest,
-  normalizeQuests,
-  questTypeHasStatus,
-  sortQuestsNewestFirst
-} = require("../shared/quests");
+const { visibleHero } = require("../shared/townGear");
 
 const previewBuild = String(require("../../package.json").osHeroBasecampPreview) === "true";
 const APP_NAME = previewBuild ? "OS Hero Basecamp Preview" : "OS Hero";
@@ -96,7 +85,7 @@ let cpuMonitor = null;
 let store = null;
 let character = null;
 let settings = null;
-let quests = [];
+
 let wallet = null;
 let expedition = null;
 let progression = null;
@@ -111,7 +100,7 @@ let updateManager = null;
 let firstRunPending = false;
 let isQuitting = false;
 let exitPreparation = null;
-const reminderTimers = new Map();
+
 
 const windows = new Map();
 
@@ -126,11 +115,7 @@ const WINDOW_CONFIG = {
     width: 860,
     height: 720
   },
-  quests: {
-    titleKey: "window.quests",
-    width: 940,
-    height: 760
-  },
+
   settings: {
     titleKey: "window.settings",
     width: 640,
@@ -222,10 +207,7 @@ function getPublicState() {
     genderOptions: GENDER_OPTIONS,
     itemCategories: ITEM_CATEGORIES,
     items: ITEMS.filter((item) => ownsItem(item.id)),
-    questTypes: QUEST_TYPES,
-    questStatuses: QUEST_STATUSES,
-    questPageSize: QUEST_PAGE_SIZE,
-    quests: sortQuestsNewestFirst(quests),
+
     wallet,
     cpuPercent: cpuMonitor ? cpuMonitor.percent : 0,
     update: updateManager ? localizeUpdateState(updateManager.getState()) : null,
@@ -239,15 +221,16 @@ function ownsItem(id) {
 }
 
 function getHeroPresentation() {
-  const key = JSON.stringify(character);
+  const rendered = visibleHero(character, expedition?.camp);
+  const key = JSON.stringify(rendered);
   if (!heroPresentation || heroPresentation.key !== key) {
     heroPresentation = {
       key,
-      frames: [0, 1, 2, 3].map((frame) => renderCharacterDataUrl(character, frame, 1)),
-      sceneFrames: [0, 1, 2, 3].map((frame) => renderSceneDataUrl(character, frame, 1))
+      frames: [0, 1, 2, 3].map((frame) => renderCharacterDataUrl(rendered, frame, 1)),
+      sceneFrames: [0, 1, 2, 3].map((frame) => renderSceneDataUrl(rendered, frame, 1))
     };
   }
-  return { ...heroPresentation, motion: { ...(trayAnimator?.getMotion() || { kind: "idle", frame: 0, intervalMs: 1000 * IDLE_POSES[0].duration, cycleMs: 4000 }), characterKey: key } };
+  return { ...heroPresentation, draftKey: JSON.stringify(character), motion: { ...(trayAnimator?.getMotion() || { kind: "idle", frame: 0, intervalMs: 1000 * IDLE_POSES[0].duration, cycleMs: 4000 }), characterKey: key } };
 }
 
 const rewardThumbnails = Object.fromEntries(LOOT_ITEMS.map(({ id }) => [id, renderItemDataUrl(id)]));
@@ -334,6 +317,7 @@ function runExpeditionAction(action, value, revision) {
     if (!expedition.camp.field) return getExpeditionState();
   }
   persistProgression(changeProgression(progression, action, value));
+  if (["equipMetal", "stowMetal"].includes(action)) trayAnimator?.updateCharacter(visibleHero(character, expedition.camp));
   refreshExpeditionTimer();
   notifyAppState();
   return getExpeditionState();
@@ -373,7 +357,7 @@ function migrateLegacyUserDataIfNeeded() {
 
   fs.mkdirSync(nextPath, { recursive: true });
 
-  for (const fileName of ["character.json", "settings.json", "quests.json", "wallet.json"]) {
+  for (const fileName of ["character.json", "settings.json", "wallet.json"]) {
     const legacyFile = path.join(legacyPath, fileName);
     const nextFile = path.join(nextPath, fileName);
 
@@ -409,7 +393,7 @@ function persistCharacter(nextCharacter) {
   firstRunPending = false;
 
   if (trayAnimator) {
-    trayAnimator.updateCharacter(character);
+    trayAnimator.updateCharacter(visibleHero(character, expedition?.camp));
   }
 
   notifyAppState();
@@ -422,214 +406,6 @@ function persistDefaultCharacterIfNeeded() {
   }
 
   persistCharacter(character);
-}
-
-function createQuestId() {
-  return typeof crypto.randomUUID === "function"
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function findQuest(questId) {
-  return quests.find((quest) => quest.id === questId) || null;
-}
-
-function saveQuestRecords(nextQuests, options = {}) {
-  const next = normalizeQuests(nextQuests, currentVersion());
-  store.saveQuests(next);
-  quests = next;
-  scheduleAllReminders();
-
-  if (options.notify !== false) {
-    notifyAppState();
-  }
-
-  return quests;
-}
-
-function normalizeUrl(value) {
-  try {
-    const url = new URL(String(value || "").trim());
-    if (url.protocol !== "http:" && url.protocol !== "https:") {
-      return null;
-    }
-    return url.toString();
-  } catch (_error) {
-    return null;
-  }
-}
-
-function buildQuestFromPayload(payload) {
-  const source = payload && typeof payload === "object" ? payload : {};
-  const existing = source.id ? findQuest(source.id) : null;
-  const type = isValidQuestType(source.type) ? source.type : existing ? existing.type : "adventure";
-  const title = typeof source.title === "string" ? source.title.trim() : "";
-  const now = new Date().toISOString();
-
-  if (!title) {
-    throw new Error(t("quest.validation.title"));
-  }
-
-  const quest = normalizeQuest(
-    {
-      ...existing,
-      ...source,
-      id: existing ? existing.id : createQuestId(),
-      type,
-      title,
-      body: typeof source.body === "string" ? source.body : "",
-      createdAt: existing ? existing.createdAt : now,
-      updatedAt: now
-    },
-    currentVersion()
-  );
-
-  if (!questTypeHasStatus(type)) {
-    const normalizedUrl = normalizeUrl(source.url);
-    if (!normalizedUrl) {
-      throw new Error(t("quest.validation.url"));
-    }
-
-    return {
-      ...quest,
-      status: null,
-      body: "",
-      url: normalizedUrl,
-      remindAt: null,
-      notifiedAt: null
-    };
-  }
-
-  quest.status = isValidQuestStatus(source.status) ? source.status : DEFAULT_QUEST_STATUS;
-  quest.url = "";
-
-  if (type === "reminder") {
-    const remindTime = Date.parse(source.remindAt);
-    if (!source.remindAt || Number.isNaN(remindTime)) {
-      throw new Error(t("quest.validation.remindAt"));
-    }
-
-    const remindAt = new Date(remindTime).toISOString();
-    return {
-      ...quest,
-      remindAt,
-      notifiedAt: existing && existing.remindAt === remindAt ? existing.notifiedAt : null
-    };
-  }
-
-  return {
-    ...quest,
-    remindAt: null,
-    notifiedAt: null
-  };
-}
-
-function cancelReminder(questId) {
-  const timer = reminderTimers.get(questId);
-  if (timer) {
-    clearTimeout(timer);
-    reminderTimers.delete(questId);
-  }
-}
-
-function scheduleReminder(quest) {
-  cancelReminder(quest.id);
-
-  if (quest.type !== "reminder" || !quest.remindAt || quest.notifiedAt) {
-    return;
-  }
-
-  const targetTime = Date.parse(quest.remindAt);
-  if (Number.isNaN(targetTime)) {
-    return;
-  }
-
-  const maxDelay = 2_147_483_647;
-  const delay = Math.max(0, targetTime - Date.now());
-  const timer = setTimeout(() => {
-    reminderTimers.delete(quest.id);
-    if (delay > maxDelay) {
-      scheduleReminder(quest);
-      return;
-    }
-    void fireReminder(quest.id);
-  }, Math.min(delay, maxDelay));
-
-  reminderTimers.set(quest.id, timer);
-}
-
-function scheduleAllReminders() {
-  for (const questId of Array.from(reminderTimers.keys())) {
-    cancelReminder(questId);
-  }
-
-  for (const quest of quests) {
-    scheduleReminder(quest);
-  }
-}
-
-function openQuestDetailWindow(questId) {
-  showTrayPanel("quests", questId);
-}
-
-function showReminderNotification(quest) {
-  return new Promise((resolve) => {
-    if (typeof Notification.isSupported === "function" && !Notification.isSupported()) {
-      resolve(false);
-      return;
-    }
-
-    const notification = new Notification({
-      title: t("quest.notificationTitle"),
-      body: quest.title,
-      icon: getAppIcon()
-    });
-
-    let settled = false;
-    const timeout = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        resolve(false);
-      }
-    }, 2000);
-
-    notification.once("show", () => {
-      if (!settled) {
-        settled = true;
-        clearTimeout(timeout);
-        resolve(true);
-      }
-    });
-
-    notification.on("click", () => {
-      openQuestDetailWindow(quest.id);
-    });
-    notification.show();
-  });
-}
-
-async function fireReminder(questId) {
-  const quest = findQuest(questId);
-  if (!quest || quest.type !== "reminder" || quest.notifiedAt) {
-    return;
-  }
-
-  const shown = await showReminderNotification(quest);
-  if (!shown) {
-    return;
-  }
-
-  saveQuestRecords(
-    quests.map((record) =>
-      record.id === quest.id
-        ? {
-            ...record,
-            notifiedAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-          }
-        : record
-    )
-  );
 }
 
 function applyLaunchAtLogin(enabled) {
@@ -829,12 +605,12 @@ function createTrayPanelWindow() {
   return trayPanelWindow;
 }
 
-function showTrayPanel(route, questId) {
+function showTrayPanel(route) {
   const panelWindow = createTrayPanelWindow();
   if (TRAY_ROUTES.has(route)) {
     traySession.route = route;
-    if (questId) traySession.questRoute = { mode: "detail", id: questId, editing: false, page: 1 };
-    if (!panelWindow.webContents.isLoading()) panelWindow.webContents.send("tray:navigate", { route, questId });
+
+    if (!panelWindow.webContents.isLoading()) panelWindow.webContents.send("tray:navigate", { route });
   }
   clearTrayPanelDestroyTimer();
   // Reposition only on open/display changes, never in response to page content.
@@ -881,7 +657,7 @@ function createTray() {
       if (!window.isDestroyed() && window.isVisible() && !window.webContents.isDestroyed()) window.webContents.send("hero:motion", next);
     }
   } });
-  trayAnimator.updateCharacter(character);
+  trayAnimator.updateCharacter(visibleHero(character, expedition?.camp));
   trayAnimator.start();
 }
 
@@ -951,7 +727,7 @@ function registerIpcHandlers() {
     );
     const safeFrame = Number.isInteger(frameIndex) && frameIndex >= 0 ? frameIndex % 4 : 0;
     const safeScale = Number.isFinite(scale) ? Math.min(12, Math.max(1, Math.round(scale))) : 8;
-    return renderCharacterDataUrl(normalized, safeFrame, safeScale);
+    return renderCharacterDataUrl(visibleHero(normalized, expedition?.camp), safeFrame, safeScale);
   });
 
   ipcMain.handle("character:render-scene", (_event, draft, frameIndex, scale) => {
@@ -960,11 +736,11 @@ function registerIpcHandlers() {
     );
     const frame = Number.isInteger(frameIndex) && frameIndex >= 0 ? frameIndex % 4 : 0;
     const safeScale = Number.isFinite(scale) ? Math.min(12, Math.max(1, Math.round(scale))) : 1;
-    return renderSceneDataUrl(normalized, frame, safeScale);
+    return renderSceneDataUrl(visibleHero(normalized, expedition?.camp), frame, safeScale);
   });
 
   ipcMain.handle("expedition:action", (_event, payload) => {
-    if (!payload || !["start", "pause", "return", "sell", "surplus", "upgrade", "craft", "stance"].includes(payload.action) || !Number.isSafeInteger(payload.revision)) throw new Error("Invalid expedition action");
+    if (!payload || !["start", "pause", "return", "sell", "surplus", "shopBuy", "socket", "enchant", "etchRune", "equipMetal", "stowMetal", "upgradeArmor", "upgrade", "craft", "stance"].includes(payload.action) || !Number.isSafeInteger(payload.revision)) throw new Error("Invalid expedition action");
     return runExpeditionAction(payload.action, payload.value, payload.revision);
   });
 
@@ -1047,65 +823,6 @@ function registerIpcHandlers() {
       throw new Error("Item not owned or invalid action");
     }
 
-    return getPublicState();
-  });
-
-  ipcMain.handle("quest:save", (_event, payload) => {
-    const nextQuest = buildQuestFromPayload(payload);
-    const others = quests.filter((quest) => quest.id !== nextQuest.id);
-    saveQuestRecords([...others, nextQuest]);
-    return getPublicState();
-  });
-
-  ipcMain.handle("quest:delete", (_event, questId) => {
-    const quest = findQuest(questId);
-    if (!quest) {
-      return getPublicState();
-    }
-
-    cancelReminder(quest.id);
-    saveQuestRecords(quests.filter((record) => record.id !== quest.id));
-    return getPublicState();
-  });
-
-  ipcMain.handle("quest:update-status", (_event, payload) => {
-    if (!payload || !isValidQuestStatus(payload.status)) {
-      throw new Error("Invalid quest status.");
-    }
-
-    const quest = findQuest(payload.id);
-    if (!quest || !questTypeHasStatus(quest.type)) {
-      return getPublicState();
-    }
-
-    saveQuestRecords(
-      quests.map((record) =>
-        record.id === quest.id
-          ? {
-              ...record,
-              status: payload.status,
-              updatedAt: new Date().toISOString()
-            }
-          : record
-      )
-    );
-    return getPublicState();
-  });
-
-  ipcMain.handle("quest:open-url", async (_event, questId) => {
-    const quest = findQuest(questId);
-    if (!quest || quest.type !== "bookmark" || !quest.url) {
-      return getPublicState();
-    }
-
-    await shell.openExternal(quest.url);
-    return getPublicState();
-  });
-
-  ipcMain.handle("quest:open-detail-window", (_event, questId) => {
-    if (findQuest(questId)) {
-      openQuestDetailWindow(questId);
-    }
     return getPublicState();
   });
 
@@ -1238,8 +955,7 @@ function bootstrap() {
     applyLaunchAtLogin(true);
   }
 
-  quests = normalizeQuests(store.loadQuests(), currentVersion());
-  store.saveQuests(quests);
+
 
   progression = store.loadProgression(crypto.randomBytes(4).readUInt32LE() || 1);
   systemLocked = powerMonitor.getSystemIdleState(1) === "locked";
@@ -1271,7 +987,7 @@ function bootstrap() {
   for (const event of ["display-metrics-changed", "display-removed", "display-added"]) {
     screen.on(event, () => { if (trayPanelWindow?.isVisible()) positionTrayPanel(); });
   }
-  scheduleAllReminders();
+
   createTray();
   refreshExpeditionTimer();
   powerMonitor.on("suspend", () => {
@@ -1326,9 +1042,7 @@ if (!gotSingleInstanceLock) {
     if (cpuMonitor) {
       cpuMonitor.stop();
     }
-    for (const questId of Array.from(reminderTimers.keys())) {
-      cancelReminder(questId);
-    }
+
   });
 
   app.on("window-all-closed", () => {});

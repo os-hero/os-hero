@@ -80,7 +80,7 @@ module.exports = async function ({ panel, BrowserWindow, app, profile, output, c
   check("stage selection stays in popup and pauses", BrowserWindow.getAllWindows().length===1 && !(await js("window.osHeroApi.getState()")).expedition.running);
   const frames = new Set();
   for (let i=0;i<10;i++) {
-    const motion = await js("({src:document.getElementById('camp-hero').src,frame:state.hero.motion.frame,scene:state.hero.sceneFrames[state.hero.motion.frame],header:document.querySelector('[data-canonical-hero]').dataset.heroFrame})");
+    const motion = await js("({src:document.getElementById('camp-hero').src,frame:state.hero.motion.frame,scene:state.hero.frames[state.hero.motion.frame],header:document.querySelector('[data-canonical-hero]').dataset.heroFrame})");
     check(`canonical breathing phase matches in exploration sample ${i}`, motion.src===motion.scene && Number(motion.header)===motion.frame);
     frames.add(motion.src); await wait(180);
   }

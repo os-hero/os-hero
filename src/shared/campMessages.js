@@ -1,5 +1,33 @@
 const { fieldMessages } = require("./fields");
 const labels = {
+  "rune":["룬 각인","Rune engraving","符文刻印"],
+  "socket":["보석 장착","Set gem","镶嵌宝石"],
+  "enchant":["인챈트","Enchant","附魔"],
+  "amplify":["인챈트 증폭","Amplify enchant","附魔增幅"],
+  "etch":["각인","Engrave","刻印"],
+  "deepen":["각인 강화","Enhance rune","强化刻印"],
+  "guarantee":["확정까지","Guaranteed within","保底次数"],
+  "tailor":["의류점","Clothier","服装店"],
+  "basicWeapon":["기본 철제 무기","Basic iron weapon","基础铁制武器"],
+  "restoreWeapon":["기본 무기로","Use basic weapon","换回基础武器"],
+  "runeSuccess":["각인 단계가 올랐습니다.","Rune level increased.","刻印等级已提升。"],
+  "runeProgress":["단계 유지 · 확정 강화에 한 번 가까워졌습니다.","Level unchanged. One attempt closer to guaranteed enhancement.","等级不变，距离保底强化更近一次。"],
+  "weapon":["금속 무기","Metal weapon","金属武器"],
+  "armor":["금속 갑옷","Metal armor","金属护甲"],
+  "ironBlade":["단조 장검","Forged blade","锻造长剑"],
+  "steelAxe":["강철 도끼","Steel axe","钢斧"],
+  "ironMail":["철제 사슬갑옷","Iron mail","铁锁甲"],
+  "steelPlate":["강철 판금갑옷","Steel plate","钢板甲"],
+  "linen_coat":["린넨 여행복","Linen field coat","亚麻旅行装"],
+  "silk_mantle":["비단 망토","Silk mantle","丝绸披风"],
+  "fashion":["패션 의상","Fashion","时装"],
+  "tailorNote":["외형 전용 · 구매 후 인벤토리에서 착용","Appearance only · Wear from inventory","仅外观 · 购买后在背包穿戴"],
+  "forgeNote":["강화는 슬롯에 유지됩니다. 패션을 벗으면 금속 장비가 보입니다.","Upgrades stay with the slot. Remove fashion to show metal gear.","强化保留在栏位上。脱下时装可显示金属装备。"],
+  "noFashion":["패션 없음 · 장비 외형","No fashion · Show equipment","无时装 · 显示装备"],
+  "upgradeArmor":["갑옷 강화","Upgrade armor","强化护甲"],
+  "equip":["장착","Equip","装备"],
+  "stow":["장착 해제","Unequip","卸下"],
+  "owned":["보유","Owned","已拥有"],
   "town":["베이스캠프","Base camp","大本营"],
   "depart":["출정","Depart","出征"],
   "returned":["탐험 종료 · 마을 귀환","Expedition ended · Back in town","探险结束 · 已回城"],
@@ -33,6 +61,7 @@ const labels = {
 };
 function campMessages(language) {
   const i = language === 'ko' ? 0 : language === 'zh-CN' ? 2 : 1;
-  return { ...fieldMessages(language), ...Object.fromEntries(Object.entries(labels).map(([k, values]) => ['camp.' + k, values[i]])) };
+  return { "category.clothes": labels.fashion[i], "item.default_clothes": ["패션 없음","No outfit","无时装"][i], "inventory.resetOutfit": labels.noFashion[i], "inventory.defaultOutfit": labels.noFashion[i],
+    "item.linen_coat": labels.linen_coat[i], "item.silk_mantle": labels.silk_mantle[i], ...fieldMessages(language), ...Object.fromEntries(Object.entries(labels).map(([k, values]) => ['camp.' + k, values[i]])) };
 }
 module.exports = { campMessages };

@@ -35,7 +35,7 @@ module.exports = async function ({ panel, BrowserWindow, app, tray, output, chec
       await js(`window.osHeroApi.setLanguage(${JSON.stringify(language)})`);
       await wait(100);
       const bounds = JSON.stringify(panel.getBounds());
-      for (const route of ["inventory", "customization", "companion", "quests", "settings", "about", "updates"]) {
+      for (const route of ["inventory", "customization", "companion", "settings", "about", "updates"]) {
         await go(route);
         if (route === "inventory") await js("document.getElementById('inventory-category').value='back'; document.getElementById('inventory-category').dispatchEvent(new Event('change'))");
         await wait(80);
@@ -72,18 +72,8 @@ module.exports = async function ({ panel, BrowserWindow, app, tray, output, chec
   await js("window.osHeroApi.updateEquipment({action:'equip',itemId:'long_hair'})");
   await go("customization");
   check("untouched hairstyle field follows equipment changed from inventory", await js("document.getElementById('hair-style').value==='long_hair'"));
-  await go("quests");
-  await js("document.getElementById('new-quest-button').click(); document.querySelector('[data-quest-type=adventure]').click(); document.getElementById('quest-title').value='QA 내부 이동 초안';document.getElementById('quest-title').dispatchEvent(new Event('input'))");
-  await go("settings");
-  await go("quests");
-  check("quest draft survives menu navigation", await js("document.getElementById('quest-title').value==='QA 내부 이동 초안'"));
-  await js("document.getElementById('save-quest-button').click()");
-  await wait(200);
-  check("quest save persists in same popup", BrowserWindow.getAllWindows().length === 1 && panel.isVisible() && (await js("window.osHeroApi.getState()")).quests.some(q=>q.title==='QA 내부 이동 초안'));
-  await js("document.querySelector('[data-quest-id]').click();document.getElementById('edit-quest-button').click();document.getElementById('quest-title').value='X'.repeat(300);document.getElementById('quest-body').value='word'.repeat(500);document.getElementById('quest-title').dispatchEvent(new Event('input'))");
-  panel.setSize(320,480);
-  check("long quest input stays bounded at compact width", (await measure()).overflow.length === 0);
-  await capture(panel, "tray-quest-form-320.png");
+  await go("companion");
+  check("manual quest route is retired", await js("navigateTray('quests'); currentView()==='companion' && !window.osHeroApi.saveQuest"));
   await go("settings");
   await js("document.getElementById('settings-about').click()");
   check("about opens within shell and returns to settings", await js("trayRoute==='about' && !!document.getElementById('close-button')"));
@@ -126,27 +116,7 @@ module.exports = async function ({ panel, BrowserWindow, app, tray, output, chec
   check("draft restoration never equips without save", (await js("window.osHeroApi.getState()")).character.equipped.hair !== 'princess_hair');
   await capture(panel, "tray-restored-draft.png");
   await go("companion");
-  await js("document.getElementById('companion-add').click();document.getElementById('quick-quest-title').value='QA 임시 퀘스트';persistTrayUi()");
-  await wait(100);
-  const quickSession = () => js("(async () => ({saved:await window.osHeroApi.getTraySession(),route:trayRoute,dialog:trayUi.dialog,quickQuest:trayUi.quickQuest,open:document.getElementById('companion-dialog')?.open,title:document.getElementById('quick-quest-title')?.value}))()");
-  const beforeHide = await quickSession();
-  fs.writeFileSync(path.join(output, "tray-quick-session-before-hide.json"), JSON.stringify(beforeHide, null, 2));
-  check("quick dialog snapshot is captured before hiding", beforeHide.saved.dialog === "quest" && beforeHide.saved.quickQuest === "QA 임시 퀘스트" && beforeHide.open);
-  panel.show();
-  check("quick-dialog idle test starts from a visible popup", panel.isVisible());
-  app.emit("second-instance");
-  check("quick-dialog tray toggle hides popup before idle wait", !panel.isVisible());
-  await wait(100);
-  fs.writeFileSync(path.join(output, "tray-quick-session-hidden.json"), JSON.stringify(await quickSession(), null, 2));
-  await wait(10500);
-  check("quick-dialog renderer destroyed before reopening", panel.isDestroyed());
-  app.emit("second-instance");
-  await wait(650);
-  panel = BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('view=tray'));
-  const quickRestored = await restored("document.getElementById('companion-dialog')?.open && document.getElementById('quick-quest-title')?.value==='QA 임시 퀘스트'");
-  fs.writeFileSync(path.join(output, "tray-quick-session-restored.json"), JSON.stringify(await quickSession(), null, 2));
-  if (!quickRestored) await capture(panel, "tray-quick-restore-failed.png");
-  check("quick quest dialog and unsaved title survive renderer teardown", quickRestored);
+  await js("document.getElementById('reward-change').click()");
   await js("document.getElementById('dialog-close').click()");
   await wait(100);
   check("closing a child dialog keeps the shared popup open", panel.isVisible() && await js("!document.getElementById('companion-dialog').open"));

@@ -176,7 +176,7 @@ async function restart({ panel, profile, output, check, capture, wait, getTrayIm
   const state = await js("window.osHeroApi.getState()");
   const fixture = JSON.parse(fs.readFileSync(path.join(output, "unequip-restart-fixture.json")));
   check("all cleared slots survive full process restart", ITEM_CATEGORIES.every(({ id }) => state.character.equipped[id] === (id === "clothes" ? "default_clothes" : null)));
-  check("appearance palette and personal records preserved on restart", state.character.hairColor === "#714D38" && state.character.gender === "female" && state.character.bodyColor === "#FFE6BD" && JSON.stringify(state.quests) === JSON.stringify(fixture["quests.json"].quests.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) && state.wallet.gold === 17);
+  check("appearance palette and personal records preserved on restart", state.character.hairColor === "#714D38" && state.character.gender === "female" && state.character.bodyColor === "#FFE6BD" && state.quests === undefined && fs.readFileSync(path.join(profile,"quests.json"),"utf8") === JSON.stringify(fixture["quests.json"]) && state.wallet.gold === 17);
   check("saved background remains explicit null, not meadow", JSON.parse(fs.readFileSync(path.join(profile, "character.json"))).equipped.background === null);
   check("cached scenes and actual tray remain transparent after restart", state.hero.sceneFrames.every(src => decode(src).data.some((v, i) => i % 4 === 3 && v === 0)) && state.hero.sceneFrames.map(decode).some(frame => frame.data.equals(PNG.sync.read(getTrayImage().toPNG({ scaleFactor: 1 })).data)));
   await js("navigateTray('inventory');document.querySelector('[data-equipped-slot=background]').click()");

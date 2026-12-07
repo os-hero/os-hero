@@ -1,26 +1,25 @@
 let trayRoute = "companion";
-let trayUi = { scroll: {}, formValues: {}, dialog: null, quickQuest: "" };
+let trayUi = { scroll: {}, formValues: {}, dialog: null };
 let traySessionTimer = null;
 
 function currentView() { return view === "tray" ? trayRoute : view; }
 
 function trayFormKey() {
-  return trayRoute === "quests" ? `quests:${questRoute.id || "new"}:${questRoute.type || "adventure"}` : trayRoute;
+  return trayRoute;
 }
 
 function captureTrayUi() {
   if (view !== "tray") return;
   if (appRoot.id === "tray-page") trayUi.scroll[trayRoute] = appRoot.scrollTop;
   const values = {};
-  if (["customization", "quests"].includes(trayRoute)) {
+  if (trayRoute === "customization") {
     appRoot.querySelectorAll("input[id], textarea[id], select[id]").forEach((input) => {
       if (trayRoute === "customization" && input.id !== "body-color") return;
       values[input.id] = input.type === "checkbox" ? input.checked : input.value;
     });
     if (Object.keys(values).length) trayUi.formValues[trayFormKey()] = values;
   }
-  const quick = document.getElementById("quick-quest-title");
-  if (quick) trayUi.quickQuest = quick.value;
+
   const list = document.querySelector(".item-list");
   if (list) inventoryRoute.scroll.set(inventoryRoute.tab, list.scrollTop);
 }
@@ -30,7 +29,7 @@ function persistTrayUi() {
   clearTimeout(traySessionTimer);
   captureTrayUi();
   api.saveTraySession({
-    ...trayUi, route: trayRoute, customizationDraft, customizationHairDirty, questRoute,
+    ...trayUi, route: trayRoute, customizationDraft, customizationHairDirty,
     hasUnsavedChanges: hasUnsavedTrayChanges(),
     inventory: { tab: inventoryRoute.tab, item: inventoryRoute.item, previewEquipped: inventoryRoute.previewEquipped, scroll: [...inventoryRoute.scroll] }
   });
@@ -38,7 +37,7 @@ function persistTrayUi() {
 
 function hasUnsavedTrayChanges() {
   if (!state.character.identity && trayUi.registration?.name?.trim()) return true;
-  if ((trayUi.quickQuest || "").trim()) return true;
+
   if (customizationDraft) {
     for (const field of ["gender", "bodyColor", "eyeType", "hairColor"])
       if (customizationDraft[field] !== state.character[field]) return true;
@@ -46,13 +45,7 @@ function hasUnsavedTrayChanges() {
   }
   const rawColor = trayUi.formValues.customization?.["body-color"];
   if (rawColor !== undefined && rawColor.toUpperCase() !== state.character.bodyColor.toUpperCase()) return true;
-  for (const [key, fields] of Object.entries(trayUi.formValues)) {
-    if (!key.startsWith("quests:")) continue;
-    const existing = state.quests.find(quest => quest.id === key.split(":")[1]);
-    const baseline = { "quest-title": existing?.title || "", "quest-body": existing?.body || "",
-      "quest-url": existing?.url || "", "quest-status": existing?.status || "todo", "quest-remind-at": toDateTimeLocal(existing?.remindAt) };
-    if (Object.entries(fields).some(([id, value]) => value !== baseline[id])) return true;
-  }
+
   return false;
 }
 
@@ -66,14 +59,14 @@ function restoreTraySession(session) {
   trayRoute = session.route || "companion";
   customizationDraft = session.customizationDraft || null;
   customizationHairDirty = Boolean(session.customizationHairDirty);
-  if (session.questRoute) questRoute = session.questRoute;
+
   if (session.inventory) {
     inventoryRoute.tab = session.inventory.tab || "hair";
     inventoryRoute.item = session.inventory.item || null;
     inventoryRoute.previewEquipped = session.inventory.previewEquipped === true;
     inventoryRoute.scroll = new Map(session.inventory.scroll || []);
   }
-  trayUi = { scroll: session.scroll || {}, formValues: session.formValues || {}, dialog: session.dialog || null, quickQuest: session.quickQuest || "", registration: session.registration || null };
+  trayUi = { scroll: session.scroll || {}, formValues: session.formValues || {}, dialog: session.dialog || null, registration: session.registration || null };
   if (state.character.identity) { customizationDraft = null; customizationHairDirty = false; trayUi.registration = null; delete trayUi.formValues.customization; }
 }
 
@@ -132,7 +125,7 @@ function ensureTrayShell() {
   document.querySelector(".tray-rail").innerHTML = [
     ["customization", "house", "hero.nav"], ["inventory", "backpack", "tray.inventory"], ["companion", "clipboard-list", "hero.expedition"]
   ].map(([route, icon, label]) => `<button data-tray-route="${route}" title="${textHtml(label)}" aria-label="${textHtml(label)}"
-    ${trayRoute === route || (route === "companion" && trayRoute === "quests") ? 'aria-current="page"' : ""}>
+    ${trayRoute === route ? 'aria-current="page"' : ""}>
     ${uiIcon(icon)}<span>${textHtml(label)}</span></button>`).join("");
   document.querySelectorAll(".tray-rail [data-tray-route]").forEach((button) => {
     button.onclick = () => navigateTray(button.dataset.trayRoute);
@@ -140,13 +133,13 @@ function ensureTrayShell() {
   startCompanionAnimation();
 }
 
-function navigateTray(route, questId) {
+function navigateTray(route) {
   if (view !== "tray") return api.openTrayView(route);
-  if (!["companion", "customization", "inventory", "quests", "settings", "about", "updates"].includes(route)) return;
+  if (!["companion", "customization", "inventory", "settings", "about", "updates"].includes(route)) return;
   captureTrayUi();
   if (trayRoute !== route) inventorySelectionRevision += 1;
   trayRoute = route;
-  if (questId) questRoute = { mode: "detail", id: questId, type: null, editing: false, page: 1 };
+
   renderCurrentView();
   persistTrayUi();
   appRoot.focus({ preventScroll: true });

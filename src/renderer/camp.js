@@ -10,16 +10,39 @@ function renderCamp() {
   const fieldText = k => textHtml("field."+region.id+"."+k);
   const destination = stage => `1-${stage + 1} · ${textHtml("field."+e.destinations[stage].id+".name")}`;
   const portrait = `<span class="field-habitat"><img class="field-landscape" src="../../public/assets/backgrounds/${region.background}.png" alt="" /><img id="camp-creature" src="../../public/assets/fields/${region.id}${field && e.battle.kind !== "normal" ? "-final" : ""}.png" alt="" /></span>`;
+  const shops = ["forge", "tailor", "shop"];
+  const town = `<div class="town-square"><img id="camp-hero" class="town-hero" data-canonical-hero alt="${textHtml("custom.previewAlt")}"></div>
+    <nav class="town-signs" aria-label="${label("town")}">${shops.map(k=>`<button data-shop="${k}">${label(k)}</button>`).join("")}</nav>`;
+  const stockRows = fashion => e.wares.filter(w => (w.slot === "fashion") === fashion).map(w => {
+    const owned = fashion ? e.unlocked.includes(w.id) : e.gear.owned.includes(w.id);
+    const equipped = !fashion && e.gear[w.slot] === w.id;
+    const stat = fashion ? "" : textHtml("hero."+(w.slot === "weapon" ? "strength" : "vitality"))+" +"+w.bonus;
+    return `<div class="camp-row shop-ware"><img src="${state.itemThumbnails[w.art]}" alt=""><span>${label(w.id)}<small>${stat}</small></span>${!owned
+      ? button("shopBuy", w.price+" G", !id || state.wallet.gold < w.price, w.id)
+      : fashion ? label("owned") : equipped ? button("stowMetal",label(w.slot==="weapon"?"restoreWeapon":"stow"),!id,w.slot) : button("equipMetal",label("equip"),!id,w.id)}</div>`;
+  }).join("");
+  const runeRow = slot => {
+    if (!e.gear[slot]) return "";
+    const r = e.gear.runes?.[slot] || { level:0, points:0 }, rules = e.runeRules;
+    const odds = !r.level || r.points+1 >= rules.guarantee ? 100 : rules.chance*100;
+    const craftRows = Object.entries(e.crafts).map(([k,v]) => {
+      const n = e.gear[k]?.[slot] || 0, name = label(k==="enchant" && n ? "amplify" : k);
+      return `<div class="camp-row"><span>${name} ${n}/${v.max}<small>${textHtml(k==="socket"?"hero.dexterity":"hero.luck")} +${v.bonus} · ${label("core")} ${v.core} · ${label("dust")} ${v.dust}</small></span>${button(k,n===v.max?label("max"):name,!id||n>=v.max||c.stock.core<v.core||c.stock.dust<v.dust,slot)}</div>`;
+    }).join("");
+    return `<div class="camp-row"><span>${label(slot)} · ${label("rune")} +${r.level}
+      <small>${r.level >= rules.max ? label("max") : label("dust")+" "+rules.dust+" · "+label("scrap")+" "+rules.scrap+" · "+odds+"% · "+label("guarantee")+" "+(odds===100?1:rules.guarantee-r.points)}</small></span>
+      ${button("etchRune",label(r.level?"deepen":"etch"),!id||r.level>=rules.max||c.stock.dust<rules.dust||c.stock.scrap<rules.scrap,slot)}</div>${craftRows}`;
+  };
   const receipt = c.receipt;
-  const expanded = [".camp-shop", ".camp-forge"].filter(k => appRoot.querySelector(k)?.open);
+  const expanded = shops.map(k => ".camp-"+k).filter(k => appRoot.querySelector(k)?.open);
   appRoot.innerHTML = `<div class="hero-page camp-page" data-camp-panel="${c.revision}">
     <header class="title-row"><h1 class="window-title">${field ? destination(a.stage) : label("town")}</h1><span>${state.wallet.gold} G</span></header>
-    <div class="camp-layout"><section class="camp-party">${heroScene("camp-hero")}
+    <div class="camp-layout"><section class="camp-party">${field ? heroScene("camp-hero") : town}
     <strong>${escapeHtml(id?.name || text("hero.defaultName"))} · Lv.${e.battle.stats.level}</strong>
-    <span>${label("upgrade")} +${c.rank}</span>
+    <span>${label(e.gear.weapon || "basicWeapon")} +${c.rank}${e.gear.armor ? " · "+label(e.gear.armor)+" +"+e.gear.armorRank : ""}</span>
     ${field ? '<progress id="camp-player-hp"></progress><span id="camp-player-value"></span>' : ""}
     <button id="adventure-profile">${textHtml("hero.nav")}</button>
-    <div class="action-row"><button id="adventure-quests">${textHtml("companion.myQuests")}</button><button class="icon-button" id="companion-add" aria-label="${textHtml("companion.add")}" title="${textHtml("companion.add")}">${uiIcon("plus")}</button></div></section>
+    </section>
     <section class="camp-controls">${field ? `<div class="camp-foe">${portrait}<div><strong id="camp-enemy"></strong><small>${fieldText("tip")}</small></div></div>
       <progress id="camp-enemy-hp"></progress><span id="camp-enemy-value"></span>
       <strong id="camp-encounter"></strong><span id="camp-warning"></span>
@@ -37,30 +60,46 @@ function renderCamp() {
     ${e.surplus.gold ? `<div class="camp-row"><span>${goods(e.surplus.bag)}</span>${button("surplus",label("surplus")+" · "+e.surplus.gold+"G",!id)}</div>` : ""}
     <button id="reward-change">${textHtml("loot.open")}</button></details>
     <details class="camp-forge"><summary>${label("forge")} · +${c.rank}</summary>
-    <div class="camp-row"><span>${c.rank === 5 ? label("max") : `${label("scrap")} ${c.stock.scrap}/${cost.scrap} · ${label("core")} ${c.stock.core}/${cost.core} · ${cost.gold}G`}</span>
+    <small>${label("forgeNote")}</small>${stockRows(false)}${runeRow("weapon")}${runeRow("armor")}
+    <div class="camp-row"><span>${label("weapon")} +${c.rank} · ${c.rank === 5 ? label("max") : `${label("scrap")} ${c.stock.scrap}/${cost.scrap} · ${label("core")} ${c.stock.core}/${cost.core} · ${cost.gold}G`}</span>
     ${button("upgrade",label("upgrade"),!id||c.rank>=5||c.stock.scrap<cost.scrap||c.stock.core<cost.core||state.wallet.gold<cost.gold)}</div>
+    <div class="camp-row"><span>${label("armor")} +${e.gear.armorRank} · ${e.gear.armorRank===5 ? label("max") : label("scrap")+" "+c.stock.scrap+"/"+e.armorCost.scrap+" · "+label("core")+" "+c.stock.core+"/"+e.armorCost.core+" · "+e.armorCost.gold+"G"}</span>
+    ${button("upgradeArmor",label("upgradeArmor"),!id||!e.gear.armor||e.gear.armorRank===5||c.stock.scrap<e.armorCost.scrap||c.stock.core<e.armorCost.core||state.wallet.gold<e.armorCost.gold)}</div>
     <div class="camp-row"><span>${label("diagram")} · ${label("dust")} ${c.stock.dust}/4</span>
-    ${button("craft",label("craft"),!id||!a.cleared[1]||c.stock.dust<4||e.unlocked.includes("firefly_lantern"))}</div></details>`}</section></div>
+    ${button("craft",label("craft"),!id||!a.cleared[1]||c.stock.dust<4||e.unlocked.includes("firefly_lantern"))}</div></details>
+    <details class="camp-tailor"><summary>${label("tailor")} · ${label("fashion")}</summary><small>${label("tailorNote")}</small>${stockRows(true)}</details>`}</section></div>
     <p id="companion-notice" role="status">${e.saveError ? textHtml("loot.saveFailed") : escapeHtml(companionToast)}</p><dialog class="companion-dialog" id="companion-dialog"></dialog></div>`;
   for (const k of expanded) { const d = appRoot.querySelector(k); if (d) d.open = true; }
-  startPreviewAnimation(document.getElementById("camp-hero"),()=>state.character);
+  if (field) startPreviewAnimation(document.getElementById("camp-hero"),()=>state.character);
+  else {
+    paintCanonicalHero();
+    appRoot.querySelectorAll("[data-shop]").forEach(b => b.onclick = () => {
+      const target = appRoot.querySelector(".camp-"+b.dataset.shop);
+      for (const k of shops) appRoot.querySelector(".camp-"+k).open = k === b.dataset.shop;
+      target.querySelector("summary").focus();
+      target.scrollIntoView({block:"nearest"});
+    });
+  }
   const perform = (action,value) => companionAction(async()=>{
     const revision = state.expedition.camp.revision;
+    const previousRune = state.expedition.gear.runes?.[value]?.level || 0;
     state.expedition = await api.expeditionAction({action,value,revision});
     state = await api.getState();
-    if(currentView()==="companion") renderCamp();
+    if(currentView()==="companion") {
+      renderCamp();
+      if(action==="etchRune") companionNotice(text("camp."+(state.expedition.gear.runes[value].level>previousRune?"runeSuccess":"runeProgress")));
+    }
   });
   document.getElementById("camp-toggle").onclick = () => id ? perform(state.expedition.running ? "pause":"start") : navigateTray("customization");
   document.getElementById("adventure-profile").onclick = () => navigateTray("customization");
-  document.getElementById("adventure-quests").onclick = () => navigateTray("quests");
-  document.getElementById("companion-add").onclick = openCompanionQuestForm;
+
   const stage = document.getElementById("camp-stage");
   if (stage) stage.onchange = () => companionAction(async()=>{state.expedition = await api.selectAdventureStage(Number(stage.value));renderCamp();});
   const loot = document.getElementById("reward-change");
   if (loot) loot.onclick = openLootCollection;
   appRoot.querySelectorAll("[data-camp-action]").forEach(b => b.onclick=()=>perform(b.dataset.campAction,b.dataset.value));
   refreshCamp();
-  if (trayUi.dialog === "quest") openCompanionQuestForm();
+
   if (trayUi.dialog === "loot") openLootCollection();
 }
 

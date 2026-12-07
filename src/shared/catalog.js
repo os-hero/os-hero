@@ -760,6 +760,10 @@ for (const item of ITEMS) {
   if (item.id === "small_bag") item.slot = item.category = "back";
 }
 ITEMS.push(...WARDROBE_ITEMS);
+ITEMS.push(
+  { id: "linen_coat", name: "Linen Field Coat", category: "clothes", slot: "clothes", owned: false, renderStyle: "green_tunic", style: { shirt: "#549F90", pants: "#465262", accent: "#EEC77E", trim: "#BDE3C4" } },
+  { id: "silk_mantle", name: "Silk Mantle", category: "clothes", slot: "clothes", owned: false, renderStyle: "rune_coat", style: { shirt: "#955B8E", pants: "#503A61", accent: "#FFC681", trim: "#EBACAD" } }
+);
 ITEMS.push(...BACKGROUND_ITEMS);
 ITEMS.push(
   { id: "meadow_crown", name: "Moss Star Crown", category: "head", slot: "head", owned: false, style: { primary: "#67996D", accent: "#F2D16F" } },

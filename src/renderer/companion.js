@@ -28,7 +28,7 @@ async function companionAction(action) {
   finally {
     companionBusy = false;
     updateCompanionProgress();
-    document.querySelectorAll("[data-quest-toggle]").forEach((button) => { button.disabled = false; });
+
   }
 }
 
@@ -45,20 +45,6 @@ function startCompanionAnimation() {
   paintCanonicalHero();
 }
 
-function companionQuestRows() {
-  const quests = sortedQuests().filter((quest) => quest.type === "adventure");
-  const visible = [...quests.filter((quest) => quest.status !== "done"), ...quests.filter((quest) => quest.status === "done")].slice(0, 6);
-  if (!visible.length) return `<p class="companion-empty">${textHtml("companion.empty")}</p>`;
-  return visible.map((quest) => `
-    <div class="companion-quest ${quest.status === "done" ? "is-done" : ""} ${quest.status === "in_progress" ? "is-current" : ""}">
-      <button class="quest-check icon-button" data-companion-action data-quest-toggle="${escapeHtml(quest.id)}"
-        aria-label="${textHtml(quest.status === "done" ? "companion.undo" : "companion.done")}: ${escapeHtml(quest.title)}"
-        aria-pressed="${quest.status === "done"}">${quest.status === "done" ? uiIcon("check") : ""}</button>
-      <button class="quest-open" data-quest-open="${escapeHtml(quest.id)}"><strong>${escapeHtml(quest.title)}</strong>
-        <span>${escapeHtml(questStatusName(quest.status))}</span></button>
-    </div>`).join("");
-}
-
 function renderCompanionPanel() {
   renderAdventurePanel();
 }
@@ -72,31 +58,8 @@ function prepareCompanionDialog(title) {
   dialog.setAttribute("aria-labelledby", "companion-dialog-title");
   dialog.innerHTML = `<header><h2 id="companion-dialog-title">${escapeHtml(title)}</h2><button class="icon-button" id="dialog-close" aria-label="${textHtml("companion.close")}">${uiIcon("x")}</button></header><div id="dialog-content"></div>`;
   dialog.querySelector("#dialog-close").onclick = () => dialog.close();
-  dialog.onclose = () => { trayUi.dialog = null; persistTrayUi(); renderCompanionPanel(); document.getElementById("companion-add")?.focus(); };
+  dialog.onclose = () => { trayUi.dialog = null; persistTrayUi(); renderCompanionPanel(); document.getElementById("reward-change")?.focus(); };
   return dialog;
-}
-
-function openCompanionQuestForm() {
-  trayUi.dialog = "quest";
-  const dialog = prepareCompanionDialog(text("companion.add"));
-  dialog.querySelector("#dialog-content").innerHTML = `<form id="quick-quest-form"><label for="quick-quest-title">${textHtml("companion.title")}</label>
-    <input id="quick-quest-title" name="title" maxlength="160" required autocomplete="off" value="${escapeHtml(trayUi.quickQuest)}" />
-    <p id="quick-quest-error" role="alert"></p><div class="action-row"><button class="primary-button" type="submit">${textHtml("common.save")}</button></div></form>`;
-  dialog.querySelector("form").onsubmit = async (event) => {
-    event.preventDefault();
-    const input = document.getElementById("quick-quest-title");
-    if (!input.value.trim()) return input.focus();
-    const button = dialog.querySelector("[type=submit]");
-    button.disabled = true;
-    try {
-      await api.saveQuest({ type: "adventure", title: input.value.trim(), status: "todo", body: "" });
-      trayUi.quickQuest = "";
-      input.value = "";
-      dialog.close();
-    } catch { document.getElementById("quick-quest-error").textContent = text("companion.error"); button.disabled = false; }
-  };
-  dialog.showModal();
-  dialog.querySelector("input").focus();
 }
 
 function openRewardPicker() {

@@ -1,0 +1,33 @@
+{
+  "version": "1.10.0",
+  "copy": {
+    "ko": {
+      "summary": "마을 광장에서 장비를 정비하고 필드로 출정하세요.",
+      "notes": [
+        "대장간에서 금속 무기와 갑옷을 사고 강화하세요. 룬 각인, 보석 장착, 인챈트와 증폭은 금속 장비에 적용됩니다.",
+        "의류점에서 산 옷은 외형만 바꿉니다. 패션을 해제하면 같은 히어로의 갑옷이 다시 보입니다.",
+        "수동 퀘스트와 리마인더를 종료했습니다. 기존 퀘스트 파일은 삭제하지 않으며 히어로, 보유 아이템, 골드와 탐험 진행을 유지합니다."
+      ]
+    },
+    "en": {
+      "summary": "Prepare in the village square before your next field expedition.",
+      "notes": [
+        "Buy and improve metal weapons and armor at the forge. Engrave runes, set gems and amplify enchantments.",
+        "Fabric from the clothier changes appearance, not stats. Remove fashion to show your equipped armor.",
+        "Manual quests and reminders are retired. Old quest files remain untouched; your Hero, inventory, gold and expedition progress carry over."
+      ]
+    },
+    "zh": {
+      "summary": "在村庄广场整备装备，再出发探索野外。",
+      "notes": [
+        "在铁匠铺购买和强化金属武器及护甲，可刻印符文、镶嵌宝石或进行附魔增幅。",
+        "服装店的时装只改变外观，不影响属性。脱下时装即可显示已装备的护甲。",
+        "自定义任务和提醒已停用，但不会删除原有任务文件。英雄、物品、金币及探险进度均保留。"
+      ]
+    }
+  },
+  "installation": {
+    "ko": "Apple Silicon, macOS 12 이상용입니다. 환경설정에서 업데이트를 확인하거나 공식 DMG를 사용하세요. 기존 앱 데이터를 삭제할 필요가 없습니다.",
+    "en": "For Apple Silicon Macs running macOS 12 or later. Check for updates in Settings or install the official DMG. Keep your existing app data."
+  }
+}

@@ -1,3 +1,4 @@
+const { gearOf, validGear, tradeGear, etchRune, craftSlot } = require("./townGear");
 const prices = Object.freeze({ scrap: 2, core: 8, dust: 4 });
 const emptyBag = () => ({ scrap: 0, core: 0, dust: 0 });
 const natural = n => Number.isSafeInteger(n) && n >= 0;
@@ -17,7 +18,7 @@ function migrateCamp(p) {
 function validateCamp(e) {
   const c = e.camp, r = c?.receipt;
   if (!c || typeof c.field !== "boolean" || !natural(c.run) || !natural(c.revision) ||
-      !natural(c.rank) || c.rank > 5 || !["swift","guard"].includes(c.stance) ||
+      (c.gear !== undefined && !validGear(c.gear)) || !natural(c.rank) || c.rank > 5 || !["swift","guard"].includes(c.stance) ||
       !validBag(c.stock) || !validBag(c.bag) || !Array.isArray(c.items) || !c.items.every(k => e.unlocked.includes(k)) || (!c.field && (e.running || e.runIntent || Object.values(c.bag).some(Boolean))) ||
       (r !== null && (!r || !natural(r.run) || r.run > c.run || !natural(r.stage) || r.stage > 7 ||
       !["clear","defeat","withdraw"].includes(r.reason) || !validBag(r.bag) || !Array.isArray(r.items) ||
@@ -38,6 +39,12 @@ function surplusQuote(e) {
   const c = e.camp, cost = upgradeCost(c.rank);
   const reserve = { scrap: c.rank < 5 ? cost.scrap : 0, core: c.rank < 5 ? cost.core : 0,
     dust: e.unlocked.includes("firefly_lantern") ? 0 : 4 };
+  const gear = gearOf(c);
+  if (gear.armor && gear.armorRank < 5) {
+    const armor = upgradeCost(gear.armorRank);
+    reserve.scrap = Math.max(reserve.scrap, armor.scrap);
+    reserve.core = Math.max(reserve.core, armor.core);
+  }
   const bag = emptyBag();
   let gold = 0;
   for (const k of Object.keys(prices)) {
@@ -46,7 +53,7 @@ function surplusQuote(e) {
   }
   return { bag, gold };
 }
-function campCommand(p, action, value) {
+function campCommand(p, action, value, roll) {
   const e = p.expedition, c = e.camp, a = e.adventure;
   if (action === "mode") throw new Error("Expeditions are finite");
   if (action === "start") {
@@ -67,10 +74,16 @@ function campCommand(p, action, value) {
     if (!gold || p.wallet.gold + gold > 999999999) throw new Error("Cannot sell surplus");
     for (const k of Object.keys(prices)) c.stock[k] -= bag[k];
     p.wallet.gold += gold;
-  } else if (action === "upgrade") {
-    const cost = upgradeCost(c.rank);
-    if (c.rank >= 5 || c.stock.scrap < cost.scrap || c.stock.core < cost.core || p.wallet.gold < cost.gold) throw new Error("Cannot upgrade");
-    c.stock.scrap -= cost.scrap; c.stock.core -= cost.core; p.wallet.gold -= cost.gold; c.rank++;
+  } else if (["socket","enchant"].includes(action)) craftSlot(p, action, value);
+  else if (action === "etchRune") etchRune(p, value, roll);
+  else if (["shopBuy","equipMetal","stowMetal"].includes(action)) tradeGear(p, action, value);
+  else if (action === "upgrade" || action === "upgradeArmor") {
+    const armor = action === "upgradeArmor", g = gearOf(c);
+    if (armor && !g.armor) throw new Error("Equip armor first");
+    const rank = armor ? g.armorRank : c.rank, cost = upgradeCost(rank);
+    if (rank >= 5 || c.stock.scrap < cost.scrap || c.stock.core < cost.core || p.wallet.gold < cost.gold) throw new Error("Cannot upgrade");
+    c.stock.scrap -= cost.scrap; c.stock.core -= cost.core; p.wallet.gold -= cost.gold;
+    if (armor) { g.armorRank++; c.gear = g; } else c.rank++;
   } else if (action === "craft") {
     if (!a.cleared[1] || e.unlocked.includes("firefly_lantern") || c.stock.dust < 4) throw new Error("Cannot craft");
     c.stock.dust -= 4; e.unlocked.push("firefly_lantern");

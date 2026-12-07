@@ -25,7 +25,7 @@ const setTrayImage = Tray.prototype.setImage;
 Tray.prototype.setImage = function (image) { qaTrayImage = image; return setTrayImage.call(this, image); };
 const { defaultCharacter } = require("../src/shared/catalog");
 const { normalizeExpedition, dayKey } = require("../src/shared/expedition");
-const scenario = ["camp", "camp-off", "camp-defeat", "loot", "loot-restart", "loot-failure", "loot-shop", "hero-new", "hero-new-restart", "hero-rpg", "hero-restart", "idle", "unequip-restart", "unequip", "backgrounds", "updates", "tray-shell", "inventory-layout", "guild", "wardrobe", "restart", "completion"].find(name => process.argv.includes(`--${name}`)) || "loot";
+const scenario = ["camp-market", "camp", "camp-off", "camp-defeat", "loot", "loot-restart", "loot-failure", "loot-shop", "hero-new", "hero-new-restart", "hero-rpg", "hero-restart", "idle", "unequip-restart", "unequip", "backgrounds", "updates", "tray-shell", "inventory-layout", "guild", "wardrobe", "restart", "completion"].find(name => process.argv.includes(`--${name}`)) || "loot";
 const profile = process.env.OS_HERO_QA_PROFILE || fs.mkdtempSync(path.join(os.tmpdir(), "oshero-qa-"));
 const output = path.resolve(process.env.OS_HERO_QA_OUTPUT || path.resolve(__dirname, `../review-artifacts/${new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" })}`));
 fs.mkdirSync(output, { recursive: true });
@@ -123,7 +123,7 @@ app.whenReady().then(async () => {
     await capture(panel, `${scenario}-desktop.png`);
 
     if (scenario.startsWith("camp")) {
-      await require("./qa-camp").run({ js, wait, check, scenario, profile, panel });
+      await require("./qa-camp").run({ js, wait, check, scenario, profile, panel, capture });
     } else if (scenario.startsWith("loot")) {
       await require("./qa-loot").run({ scenario, panel, BrowserWindow, app, profile, output, check, capture, wait });
     } else if (["hero-new", "hero-new-restart"].includes(scenario)) {

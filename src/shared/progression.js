@@ -1,5 +1,6 @@
 const legacy = require("./adventure");
 const { fields, destinations } = require("./fields");
+const { gearOf, metal, wares, runeOf, runeRules, crafts } = require("./townGear");
 const { validateCamp, finish, campCommand, prices, upgradeCost, surplusQuote } = require("./camp");
 const { normalizeExpedition, REWARDS } = require("./expedition");
 const { LOOT_VERSION, PITY_LIMIT, LOOT_ITEMS, DROP_ITEMS, RATES, GOLD, XP } = require("./loot");
@@ -65,7 +66,15 @@ function validateProgression(p) {
 function battleState(a, camp) {
   if (a.legacyBattle) return { ...legacy.battleState(a.legacyBattle), legacy: true, kind: "normal" };
   const stats = statsForXp(a.xp);
-  if (camp) stats.strength += camp.rank * 2;
+  if (camp) {
+    const gear = gearOf(camp);
+    stats.strength += camp.rank * 2 + (gear.weapon ? metal(gear.weapon).bonus + runeOf(gear,"weapon").level : 0);
+    for (const slot of ["weapon","armor"]) if (gear[slot]) {
+      stats.dexterity += (gear.socket?.[slot] || 0) * crafts.socket.bonus;
+      stats.luck += (gear.enchant?.[slot] || 0) * crafts.enchant.bonus;
+    }
+    if (gear.armor) stats.vitality += metal(gear.armor).bonus + gear.armorRank * 2 + runeOf(gear,"armor").level;
+  }
   const kind = a.counts[a.stage] < 4 ? "normal" : [3, 7].includes(a.stage) ? "boss" : "elite";
   const hp = (48 + a.stage * 12) * (kind === "boss" ? 4 : kind === "elite" ? 2 : 1);
   const field = camp && fields[a.stage];
@@ -177,7 +186,7 @@ function advanceProgression(p, ms, at = new Date().toISOString()) {
 
 function changeProgression(p, action, value) {
   const next = structuredClone(p), e = next.expedition, a = e.adventure;
-  if (e.camp && campCommand(next, action, value)) return next;
+  if (e.camp && campCommand(next, action, value, random)) return next;
   if (action === "start" || action === "pause") e.running = e.runIntent = action === "start";
   else if (action === "mode") {
     if (!["advance", "farm"].includes(value)) throw new Error("Invalid exploration mode");
@@ -201,6 +210,7 @@ function publicProgression(p) {
   const e = p.expedition, { seed, ...a } = e.adventure;
   const b = battleState(e.adventure, e.camp);
   return { ...e, adventure: a, battle: b, dailyLimitMs: null, clockBlocked: false, surplus: e.camp ? surplusQuote(e) : null,
+    gear: gearOf(e.camp), wares, runeRules, crafts, armorCost: upgradeCost(gearOf(e.camp).armorRank),
     destinations, prices, upgradeCost: upgradeCost(e.camp?.rank || 0), rewards: LOOT_ITEMS, pityLimit: PITY_LIMIT, rates: RATES, lootVersion: LOOT_VERSION,
     remainingPool: DROP_ITEMS.filter(item => !e.unlocked.includes(item.id)).length,
     rareRate: a.pity === PITY_LIMIT - 1 ? 1 : RATES[b.kind] };

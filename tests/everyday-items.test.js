@@ -5,7 +5,7 @@ const { ITEMS, defaultCharacter, equipItem, normalizeCharacter, getItemById } = 
 const { HAIR_IDS, HAIR_COLORS, wardrobeMessages } = require("../src/shared/wardrobe");
 const { backgroundMessages } = require("../src/shared/backgrounds");
 const { LOOT_ITEMS } = require("../src/shared/loot");
-const lootIds = LOOT_ITEMS.map(item => item.id);
+const lootIds = [...LOOT_ITEMS.map(item => item.id), ...require("../src/shared/townGear").wares.filter(w => w.slot === "fashion").map(w => w.id)];
 const { IDLE_POSES, renderCharacterLayers, renderCharacterBuffer, renderTrayCharacterBuffer } = require("../src/main/pixelRenderer");
 
 const NEW_IDS = ["twin_buns", "wave_bob", "berry_beret", "studio_headphones", "workshop_apron", "raincoat", "bedroll_pack", "flower_basket", "camp_lantern", "big_paintbrush", "background_rain_cafe", "background_glasshouse"];

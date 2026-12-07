@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" shape-rendering="crispEdges">
+<defs><g id="fir"><path fill="#34594b" d="M7 0h4v5h3v5h3v5h-3v2h5v5H0v-5h4v-2H2v-5h3V5h2z"/><path fill="#548159" d="M7 5h3v6H7v5H4v3H1v-2h3v-5h2z"/><path fill="#835a43" d="M8 22h4v4H8z"/></g></defs>
+<path fill="#a9d9dc" d="M0 0h160v100H0z"/><path fill="#d9ece1" d="M10 9h6V6h9v3h7v3H10zm87-3h5V3h10v3h8v3H97z"/>
+<path fill="#87afa0" d="M0 30h7v-5h9v-6h8v4h8v5h17v-8h9v-5h8v-4h9v4h6v6h8v5h16v-7h8v-6h7v-5h7v7h9v6h13v6h11v32H0z"/>
+<path fill="#94ae68" d="M0 36h160v64H0z"/><g><use href="#fir" x="-5" y="17"/><use href="#fir" x="47" y="19"/><use href="#fir" x="68" y="17"/><use href="#fir" x="94" y="16"/><use href="#fir" x="150" y="17"/></g>
+<path fill="#ceac79" d="M75 35h8v11h5v8h6v6h66v12H91v7h5v10h11v11H51V89h12V79h6v-7H0V60h70V48h5z"/>
+<path fill="#ebcf96" d="M77 38h4v10h4v10h5v5h70v6H87v11h5v9h10v11H57v-8h11V81h5V69H0v-6h74V50h3z"/>
+<!-- Stone smithy: chimney, hot furnace, anvil. -->
+<path fill="#3e4144" d="M6 37h5v-6h7v-7h22v-8h9v16h5v5h5v6h-5v16H8V43H3v-6z"/><path fill="#82939a" d="M11 42h39v15H11z"/><path fill="#60697a" d="M7 37h6v-6h7v-5h20v5h8v6h7v3H7z"/><path fill="#98a9ad" d="M14 34h7v-5h15v3H22v4h-8zM42 19h5v10h-5z"/>
+<path fill="#443c38" d="M15 46h5v-3h10v3h4v11H15z"/><path fill="#bc6341" d="M18 49h3v-3h7v3h3v8H18z"/><path fill="#ffd575" d="M21 51h3v-3h2v4h2v4h-7z"/><path fill="#38404a" d="M36 46h20v3h-4v3h-6v3h4v3H39v-3h3v-4h-4z"/>
+<!-- Timber tailor: striped awning and fabric bolts. -->
+<path fill="#53444b" d="M106 36h5v-6h6v-7h24v7h7v6h6v7h-5v15h-42V43h-5v-7z"/><path fill="#aa665e" d="M108 36h6v-5h6v-5h18v5h7v5h6v4h-43z"/><path fill="#e0bd8c" d="M110 42h36v14h-36z"/><path fill="#94556c" d="M106 37h43v8h-43z"/><path fill="#f0d8b4" d="M111 37h6v8h-6zm12 0h6v8h-6zm12 0h6v8h-6z"/><path fill="#634d47" d="M111 52h35v5h-35z"/><path fill="#588c88" d="M114 46h6v6h-6z"/><path fill="#c07d97" d="M122 47h6v5h-6z"/><path fill="#d9aa55" d="M131 46h6v6h-6z"/>
+<g fill="#688855"><path d="M4 82h9v2H4zm21-7h6v2h-6zm91 11h10v2h-10zm20-11h9v2h-9zM36 92h7v2h-7z"/></g><g fill="#f4d979"><path d="M17 84h2v2h-2zm4-3h2v2h-2zm110 7h2v2h-2zm5 2h2v2h-2z"/></g>
+</svg>
