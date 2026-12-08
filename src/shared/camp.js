@@ -66,9 +66,14 @@ function campCommand(p, action, value, roll) {
   } else if (action === "return") finish(e, "withdraw");
   else if (c.field) throw new Error("Town only");
   else if (action === "stance" && ["swift","guard"].includes(value)) c.stance = value;
-  else if (action === "sell" && Object.hasOwn(prices, value) && c.stock[value] > 0) {
-    if (p.wallet.gold + prices[value] > 999999999) throw new Error("Wallet full");
-    c.stock[value]--; p.wallet.gold += prices[value];
+  else if (action === "sell") {
+    const key = typeof value === "string" ? value : value?.material;
+    const count = typeof value === "string" ? 1 : value?.quantity;
+    if (typeof key !== "string" || !Object.hasOwn(prices,key) || !Number.isSafeInteger(count) ||
+        count < 1 || count > c.stock[key]) throw new Error("Invalid sale");
+    const gold = count * prices[key];
+    if (p.wallet.gold + gold > 999999999) throw new Error("Wallet full");
+    c.stock[key] -= count; p.wallet.gold += gold;
   } else if (action === "surplus") {
     const { bag, gold } = surplusQuote(e);
     if (!gold || p.wallet.gold + gold > 999999999) throw new Error("Cannot sell surplus");

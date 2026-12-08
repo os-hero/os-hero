@@ -5,6 +5,19 @@ const { defaultCharacter } = require("../src/shared/catalog");
 const { renderCharacterBuffer, renderTrayCharacterBuffer } = require("../src/main/pixelRenderer");
 const cmd = P.changeProgression;
 const fresh = () => migrateCamp(P.createProgression({gold:180}, null, 17));
+test("material sales are atomic, quantity bounded and town only", () => {
+  const p=fresh(), sale=quantity=>({material:"scrap",quantity});
+  p.expedition.camp.stock.scrap=12;
+  const sold=cmd(p,"sell",sale(3));
+  assert.equal(sold.wallet.gold,186);
+  assert.equal(sold.expedition.camp.stock.scrap,9);
+  assert.equal(cmd(p,"sell","scrap").wallet.gold,182);
+  for(const n of [0,-1,1.5,"3",13]) assert.throws(()=>cmd(p,"sell",sale(n)));
+  assert.throws(()=>cmd(cmd(p,"start"),"sell",sale(1)));
+  p.wallet.gold=999999998;
+  assert.throws(()=>cmd(p,"sell",sale(1)));
+  assert.equal(p.expedition.camp.stock.scrap,12);
+});
 test("purchases are atomic; only equipped metal changes stats", () => {
   let p = fresh(); p.expedition.camp.rank = 2;
   const stats = s => P.publicProgression(s).battle.stats;

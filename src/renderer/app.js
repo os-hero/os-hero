@@ -117,7 +117,10 @@ async function updatePreview(imgElement, character, scale = CHARACTER_PREVIEW_SC
   previewRequests.set(imgElement, request);
   const canonical = JSON.stringify(character) === state.hero?.draftKey;
   const frame = previewFrame;
-  const src = canonical ? state.hero.sceneFrames[frame] : await api.renderScene(character, frame, 1);
+  const transparent = imgElement.hasAttribute("data-shop-fitting");
+  const src = transparent
+    ? (canonical ? state.hero.frames[frame] : await api.renderCharacter(character, frame, 1))
+    : (canonical ? state.hero.sceneFrames[frame] : await api.renderScene(character, frame, 1));
   if (imgElement.isConnected && previewRequests.get(imgElement) === request) {
     imgElement.src = src;
     imgElement.dataset.heroKey = canonical ? state.hero.key : "draft";

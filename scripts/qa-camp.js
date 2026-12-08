@@ -37,8 +37,11 @@ async function run({ js, wait, check, scenario, profile, panel, capture }) {
     const click = async selector => { await js(`document.querySelector(${JSON.stringify(selector)}).click()`); await wait(140); };
     await capture(panel,"town-square.png");
     await click("[data-shop=forge]");
-    await click("[data-camp-action=shopBuy][data-value=ironMail]");
-    await click("[data-camp-action=equipMetal][data-value=ironMail]");
+    await click("[data-pick=ironMail]");
+    await capture(panel,"merchant-forge.png");
+    await click("[data-trade]");
+    await click("[data-trade]");
+    await click("[data-counter=workbench]");
     await click("[data-camp-action=upgradeArmor]");
     await click("[data-camp-action=etchRune][data-value=armor]");
     let now = await get();
@@ -48,18 +51,37 @@ async function run({ js, wait, check, scenario, profile, panel, capture }) {
     now=await get();
     check("gem and enchant change derived stats",now.expedition.battle.stats.dexterity===7 && now.expedition.battle.stats.luck===6);
     const armor = now.hero.frames;
-    await click("[data-shop=tailor]"); await click("[data-value=linen_coat]");
+    await click("#merchant-back");
+    await click("[data-shop=tailor]"); await click("[data-pick=linen_coat]");
+    check("try-on renders without purchasing or changing equipment", await js("document.querySelector('[data-shop-fitting]').naturalWidth>0 && !state.expedition.unlocked.includes('linen_coat') && state.character.equipped.clothes !== 'linen_coat'"));
+    await capture(panel,"merchant-tailor.png");
+    await click("[data-trade]");
     await js("window.osHeroApi.updateEquipment({action:'equip',itemId:'linen_coat'})");
     now = await get();
     check("fabric overrides metal in every frame without combat effect",now.hero.frames.every((f,i)=>f!==armor[i]) && now.expedition.battle.stats.vitality===15);
     await js("window.osHeroApi.updateEquipment({action:'unequip',slot:'clothes'})");
     now = await get();
     check("clearing fashion restores identical armor frames", JSON.stringify(armor)===JSON.stringify(now.hero.frames));
+    await click("[data-counter=sellTab]");
+    await click("[data-pick=scrap]");
+    const before=await get();
+    await click("[data-step='1']"); await click("[data-step='1']");
+    await capture(panel,"merchant-sale.png");
+    await click("[data-trade]");
+    now=await get();
+    check("selling three scrap charges stock once and credits six gold",now.wallet.gold===before.wallet.gold+6 && now.expedition.camp.stock.scrap===before.expedition.camp.stock.scrap-3);
+    await click("#merchant-back");
     for (const width of [760,390,320]) {
       panel.setSize(width,600); await wait(100);
       for (const shop of ["forge","tailor","shop"]) {
         await click("[data-shop="+shop+"]");
         check("shop fits "+width+" "+shop, await js("appRoot.scrollWidth<=appRoot.clientWidth+1"));
+        if (shop==="shop") {
+          await click("[data-counter=buy]");
+          check("general store respects field unlock at "+width, await js("document.querySelector('[data-trade]').disabled && document.querySelector('.merchant-list').textContent.includes(text('loot.shopLocked'))"));
+        }
+        check("trade stays inside panel at "+width+" "+shop,await js("(()=>{const b=document.querySelector('[data-trade]').getBoundingClientRect();return b.left>=0 && b.right<=innerWidth && b.bottom<=innerHeight})()"));
+        await click("#merchant-back");
       }
     }
     return;
@@ -94,12 +116,13 @@ async function run({ js, wait, check, scenario, profile, panel, capture }) {
   }
   check("clear returns once without gold", !s.expedition.camp.field && !s.expedition.running && !s.expedition.runIntent && s.wallet.gold===17 && s.expedition.camp.stock.core===1 && s.expedition.camp.stock.scrap===4);
   check("notification dispatch respects switch",delivered===(scenario==="camp-off"?0:1));
-  await js("document.querySelector('.camp-forge').open=true;document.querySelector('[data-camp-action=upgrade]').click()");
+  await js("document.querySelector('[data-shop=forge]').click();document.querySelector('[data-counter=workbench]').click();document.querySelector('[data-camp-action=upgrade]').click()");
   await wait(200);
   check("forge charges confirmed stock", (await get()).expedition.camp.rank===1 && (await get()).expedition.camp.stock.core===0);
-  await js("document.querySelector('[data-shop=tailor]').click();document.querySelector('[data-value=linen_coat]').click()");
+  await js("document.querySelector('#merchant-back').click();document.querySelector('[data-shop=tailor]').click();document.querySelector('[data-pick=linen_coat]').click();document.querySelector('[data-trade]').click()");
   await wait(200);
-  check("tailor sells once and keeps shop open", (await get()).wallet.gold === 5 && (await get()).items.some(i=>i.id==="linen_coat") && await js("document.querySelector('.camp-tailor').open"));
+  check("tailor sells once and keeps shop open", (await get()).wallet.gold === 5 && (await get()).items.some(i=>i.id==="linen_coat") && await js("!!document.querySelector('[data-room=tailor]')"));
+  await js("document.querySelector('#merchant-back').click()");
   check("town hero uses transparent canonical frames", await js("document.querySelector('.town-hero').src === state.hero.frames[Number(document.querySelector('.town-hero').dataset.heroFrame)]"));
   check("legacy quests archived, not exposed", archived===fs.readFileSync(questPath,"utf8") && !s.quests && await js("!window.osHeroApi.saveQuest && !document.getElementById('adventure-quests')"));
   check("no notification replay after town action",delivered===(scenario==="camp-off"?0:1));

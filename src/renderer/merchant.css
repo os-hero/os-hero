@@ -1,0 +1,43 @@
+.tray-page:has(.merchant-room) { overflow: hidden; scrollbar-gutter: auto; }
+.merchant-room { display:flex; flex-direction:column; height:100%; min-height:0; color:#2a332c; }
+.merchant-heading,.merchant-footer { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.merchant-heading { margin:0 0 8px; }
+.merchant-heading h1 { margin:0; font-size:19px; }
+.merchant-stage { position:relative; background:#664833 center 52% / cover no-repeat; height:clamp(80px,24vh,160px); flex:none; border:2px solid #524734; image-rendering:pixelated; }
+[data-room=forge] .merchant-stage { background-image:url("../../public/assets/forge-interior.png"); }
+[data-room=tailor] .merchant-stage { background-image:url("../../public/assets/tailor-interior.png"); }
+[data-room=shop] .merchant-stage { background-image:url("../../public/assets/shop-interior.png"); }
+.merchant-player { position:absolute; left:22%; bottom:1%; height:75%; width:auto; image-rendering:pixelated; }
+.merchant-stage small { position:absolute; left:6px; bottom:4px; background:#183e34; color:white; padding:3px 6px; }
+.merchant-dialogue { margin:0; background:#fff7dd; border:1px solid #ae986e; border-top:0; padding:7px 12px; color:#453820; font-weight:600; }
+.merchant-tabs { display:flex; gap:4px; margin:8px 0 0; }
+.merchant-tabs button { flex:0 1 auto; font-weight:700; }
+.merchant-list { min-height:0; flex:1; overflow-y:auto; overscroll-behavior:contain; border-block:1px solid #bfba9e; background:#fffdf5; scrollbar-gutter:stable; padding:3px; }
+.merchant-list .merchant-row { display:grid; grid-template-columns:36px minmax(0,1fr) auto; align-items:center; gap:8px; width:100%; text-align:left; padding:4px 8px; background:transparent; color:inherit; border:1px solid transparent; border-bottom-color:#e7e0ce; min-height:43px; }
+.merchant-list .merchant-row[aria-pressed=true] { color:#153f32; background:#e7eddb; border-color:#799a72; }
+.merchant-row img { width:32px; height:32px; object-fit:contain; image-rendering:pixelated; }
+.merchant-row small { display:block; font-size:11px; color:#5d675b; }
+.merchant-row b { text-align:right; font-variant-numeric:tabular-nums; }
+.merchant-footer { justify-content:space-between; padding:8px 0 0; font-variant-numeric:tabular-nums; }
+.sale-stepper { display:inline-flex; align-items:center; gap:3px; }
+.sale-stepper label { margin-right:3px; }
+.sale-stepper button { width:28px; min-height:28px; padding:2px; }
+.sale-stepper input { width:46px; padding:4px; text-align:center; appearance:textfield; }
+.sale-stepper input::-webkit-inner-spin-button { appearance:none; }
+.merchant-room #companion-notice { min-height:0; margin:0; font-size:12px; }
+.merchant-room #companion-notice:not(:empty) { padding-top:4px; }
+.merchant-list .camp-row { border-bottom:1px solid #e7e0ce; padding:6px; }
+.ore { justify-self:center; width:22px; height:20px; background:#757c80; border:3px solid #38444a; box-shadow:inset 4px 2px #b2bbc0,inset -3px -4px #56595a; clip-path:polygon(0 35%,25% 35%,25% 10%,65% 10%,65% 22%,88% 22%,88% 50%,100% 50%,100% 90%,0 90%); }
+.ore-core,.ore-dust { clip-path:polygon(48% 0,86% 33%,100% 75%,68% 100%,19% 100%,0 65%,20% 25%); background:#b86325; box-shadow:inset 4px 2px #ffcb64,inset -3px -4px #7a3c24; }
+.ore-dust { background:#79adaf; box-shadow:inset 4px 2px #ccf3eb,inset -3px -4px #4b7f94; }
+@media (max-width:460px) {
+  .merchant-stage { height:98px; }
+  .merchant-player { left:12%; }
+  .merchant-footer { gap:4px 8px; }
+}
+@media (max-height:440px) {
+  .merchant-stage { height:65px; }
+  .tray-page:has(.merchant-room) { overflow-y:auto; }
+  .merchant-room { height:auto; }
+  .merchant-list { flex:none; overflow:visible; }
+}
