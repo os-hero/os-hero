@@ -11,16 +11,9 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "oshero-public-update-"));
 app.setPath("userData", root);
 const output = process.env.OS_HERO_QA_OUTPUT || path.resolve(__dirname, "../review-artifacts/2026-10-06");
 fs.mkdirSync(output, {recursive: true});
-const { execFileSync } = require("node:child_process");
 const previous = process.env.OS_HERO_QA_FROM;
 function configFromZip(archive, expected) {
-  const entry = name => execFileSync("unzip", ["-p", archive, "OS Hero.app/Contents/" + name]);
-  const plistVersion = execFileSync("plutil", ["-extract", "CFBundleShortVersionString", "raw", "-"], {input:entry("Info.plist"), encoding:"utf8"}).trim();
-  assert.equal(plistVersion, expected);
-  const config = entry("Resources/app-update.yml");
-  const feed = require("js-yaml").load(config.toString("utf8"));
-  assert.equal(feed.provider, "generic");
-  assert.equal(feed.url, "https://os-hero.github.io/updates/");
+  const config = require("./mac-update-channel").fromZip(archive,expected);
   const configPath = path.join(root, expected + ".yml");
   fs.writeFileSync(configPath, config);
   return configPath;

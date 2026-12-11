@@ -18,3 +18,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build:native
+      - name: Verify update configuration inside a directory-only Mac build
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm run pack -- --mac --arm64 --publish never --config.directories.output="$RUNNER_TEMP/oshero-channel"
+          node scripts/mac-update-channel.js "$RUNNER_TEMP/oshero-channel/mac-arm64/OS Hero.app"

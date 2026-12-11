@@ -27,6 +27,7 @@
     "dist:win": "electron-builder --win --x64",
     "release:mac": "node scripts/release-mac.js",
     "verify:release": "node scripts/release-feed.js",
+    "verify:public-update": "node scripts/verify-published-update.js",
     "deploy:updates": "node scripts/deploy-updates.js"
   },
   "dependencies": {
@@ -40,6 +41,7 @@
     "semver": "7.8.1"
   },
   "build": {
+    "afterPack": "./scripts/after-pack-channel.js",
     "appId": "com.themercenary.oshero",
     "productName": "OS Hero",
     "directories": {

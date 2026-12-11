@@ -12,15 +12,7 @@ const filesIn = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entr
 const report = { bundle, version: require("../package.json").version, files: [], passed: false, appCopiesCreated: 0 };
 fs.mkdirSync(output, { recursive: true });
 try {
-  const configPath = "Contents/Resources/app-update.yml";
-  const config = fs.readFileSync(path.join(bundle, configPath));
-  const feed = require("js-yaml").load(config.toString("utf8"));
-  assert.equal(feed.provider, "generic");
-  assert.equal(feed.url, "https://os-hero.github.io/updates/");
-  assert.ok(feed.updaterCacheDirName);
-  const zip = path.join(root, "release", `OS-Hero-${report.version}-arm64.zip`);
-  assert.deepEqual(execFileSync("unzip", ["-p", zip, "OS Hero.app/" + configPath]), config);
-  report.updateFeed = feed.url;
+  report.updateFeed = require("./mac-update-channel").verifyDistributables(path.join(root,"release"),report.version);
   // electron-builder removes development-only keys from packaged metadata.
   const metadata = require("../package.json");
   const expected = Object.fromEntries(Object.entries(metadata).filter(([key]) => !["scripts", "build", "devDependencies"].includes(key)));

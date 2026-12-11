@@ -72,6 +72,12 @@ function getPublishUrlFromResource(app) {
   return normalizeFeedUrl(feedConfig && feedConfig.url);
 }
 
+function feedUrlFromYml(content) {
+  const provider = content.match(/^provider:\s*(.+)$/m);
+  const url = content.match(/^url:\s*(.+)$/m);
+  return provider?.[1].trim() === "generic" && url ? normalizeFeedUrl(url[1]) : null;
+}
+
 function getPublishUrlFromAppUpdateYml(app) {
   try {
     const appUpdatePath = path.join(process.resourcesPath || app.getAppPath(), "app-update.yml");
@@ -80,13 +86,7 @@ function getPublishUrlFromAppUpdateYml(app) {
     }
 
     const content = fs.readFileSync(appUpdatePath, "utf8");
-    const provider = content.match(/^provider:\s*(.+)$/m);
-    if (!provider || provider[1].trim() !== "generic") {
-      return null;
-    }
-
-    const url = content.match(/^url:\s*(.+)$/m);
-    return normalizeFeedUrl(url && url[1]);
+    return feedUrlFromYml(content);
   } catch (error) {
     return null;
   }
@@ -428,5 +428,6 @@ module.exports = {
   STARTUP_COOLDOWN_MS,
   RETRY_DELAYS_MS,
   newerVersion,
+  feedUrlFromYml,
   resolveUpdateFeedUrl
 };

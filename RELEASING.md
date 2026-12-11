@@ -52,6 +52,14 @@ Packaged QA creates disposable user profiles, not extra `.app` bundles. Profiles
 
 ## Failure and Recovery
 
+### Stable channel continuity
+
+The published 1.7.0, 1.8.0 and 1.9.0 ZIPs lacked both updater resources. In electron-builder 26.6.0 the Mac publish hook generates app-update.yml only for ZIP/DMG targets, not for a directory-only build. Wrapping an already packaged app does not repair its resources, and build.publish is stripped from packaged metadata. The older public-feed QA supplied its own URL and config, so it tested server availability without exercising client discovery. This was a packaging failure, not an outage of the Pages URL.
+
+Stable directory builds now write the complete native updater configuration before signing. CI packages a directory build and inspects its resources. Both packaged QA and direct publication (including retries) check the version, bundle ID, provider, official HTTPS feed, stable channel and cache name in the staging app, final ZIP and read-only DMG. Any mismatch must stop publication. Never patch a signed app or publish different bytes at an existing tag.
+
+After publishing, both entry points run `npm run verify:public-update` before returning success. It waits for the public registry and feed, selects the previous stable release, verifies its GitHub ZIP digest, then checks discovery, download and the current-version result without injecting a test feed. Failure after publication is an incident, not an automatic rollback; retain artifacts and rerun that verification command. Existing affected installations require one app-only replacement from the official installer; preserve Application Support.
+
 The 1.6.3 Guild UI release changes only the tray renderer, adding bundled pixel branding/frame assets, top navigation and a responsive equipment/grid layout. Preserve the Pocket Buddy rig, shared CPU-linked Idle, all item IDs/ownership and schemas, fixed native popup bounds, background geometry, economy and guarded update policies. No migration or new runtime dependency is needed. Keep 1.6.2 immutable; recovery uses an exact previous signed installer or a higher corrective version, never restoring user records to undo this UI change.
 
 The 1.6.2 Pocket Buddy release promotes the reviewed 1.6.2-preview.1 artwork without further rendering-policy changes. The shared frontal 24px rig has friendlier face/hair clusters, protected long-hair face/chin regions and clearer held equipment; only the Travel Jacket/Mug/Field Book catalog palettes change. Preserve every slot/item ID, saved appearance choice, ownership, data/economy/update policy, CPU-linked Idle, background and scene/foreground size. No migration is needed. Keep public 1.6.1 immutable and let the running preview apply the higher stable version through the normal guarded update flow; do not force-replace or restart it.

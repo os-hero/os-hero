@@ -24,6 +24,8 @@ async function main() {
   if (!remoteTag.startsWith(sourceCommit)) throw new Error("Push the lightweight release tag first");
   const { info, artifacts } = validateRelease(releaseDir, version);
   if (process.platform !== "darwin") throw new Error("Public deployment requires macOS signing/notarization verification");
+  // Required on direct deploys and retries, before publishing to GitHub or Pages.
+  require("./mac-update-channel").verifyDistributables(releaseDir, version);
   const bundle = path.join(releaseDir, "mac-arm64/OS Hero.app");
   run("codesign", ["--verify", "--deep", "--strict", bundle]);
   run("xcrun", ["stapler", "validate", bundle]);
@@ -71,7 +73,8 @@ async function main() {
   run("git", ["add", "--", ...changed], pages);
   if (output("git", ["diff", "--cached", "--name-only"], pages)) run("git", ["commit", "-m", `Publish OS Hero ${version} stable update feed`], pages);
   run("git", ["push", "origin", "HEAD:main"], pages);
-  console.log(`Published GitHub release ${tag}; wait for Pages deployment, then verify the public feed and download hashes.`);
+  console.log(`Published GitHub release ${tag} and pushed Pages. Verifying public update continuity before cleanup.`);
+  run("npm", ["run", "verify:public-update"]);
 }
 
 main().catch(error => { console.error(error.message); process.exitCode = 1; });
